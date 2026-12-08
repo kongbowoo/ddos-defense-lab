@@ -1,0 +1,16 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -v
+      - run: node --check frontend/app.js
+      - run: docker compose up -d --build
+      - run: curl --retry 10 --retry-connrefused --retry-delay 2 -fsS http://localhost:8080/health
+      - run: curl -fsS http://localhost:8080/api/sample
+      - run: docker compose down
+        if: always()

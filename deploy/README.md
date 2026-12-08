@@ -1,0 +1,3 @@
+# ECS deployment
+
+Install Docker Engine with Compose v2 and Git on Ubuntu. Create a dedicated deploy account with Docker access (Docker access is effectively root-equivalent; isolate this host/account). Clone the public repository into ~/ddos-defense-lab. Install a dedicated SSH public key in the account's authorized_keys. In GitHub repository Settings > Secrets and variables > Actions add ECS_HOST, ECS_USER, ECS_SSH_KEY, ECS_KNOWN_HOSTS (verified host key line). Never commit keys. Restrict SSH ingress where feasible. Allow TCP 8080 only from trusted IPs for initial testing. HTTP is unencrypted; do not enter sensitive information. Run the Deploy workflow manually. Check /health and dashboard on port 8080. For production add HTTPS and access control.
