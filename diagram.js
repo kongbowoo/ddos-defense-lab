@@ -1,27 +1,50 @@
-// Isometric equipment and packet paths are drawn locally.
+// Equipment icons share the same isometric axes and outline weight.
 function rack(color) {
- return [26,13,0].map(y=>`<g transform="translate(0,${y-26})" stroke="${color}" stroke-width="1.6">
- <path fill="var(--panel)" d="M-37 0 0 18 37 0V13L0 31-37 13Z"/>
- <path fill="${color}" fill-opacity=".12" d="M0 18 37 0V13L0 31Z"/>
- <path fill="var(--panel)" d="M-37 0 0-18 37 0 0 18Z"/>
- <path d="M-29 10l13 6m5 2 3 1" stroke-width="3"/>
- <path d="M10 19l19-9" stroke="#74fbd9" stroke-width="2"/></g>`).join('');
+ return `<g stroke="${color}" stroke-width="1.6" stroke-linejoin="round">
+ <path d="M-33-27 3-44 36-28 0-11Z" fill="var(--panel)"/>
+ <path d="M-33-27 0-11V36L-33 20Z" fill="var(--panel)"/>
+ <path d="M0-11 36-28V19L0 36Z" fill="var(--panel)"/>
+ <path d="M0-11 36-28V19L0 36Z" fill="${color}" fill-opacity=".12"/>
+ <path d="m-19-27 22-10 18 9-21 10Z" fill="${color}" fill-opacity=".14"/>
+ ${[0,14,28].map(y=>`<g transform="translate(0 ${y})">
+ <path d="m-29-20 25 12v8l-25-12Z" fill="${color}" fill-opacity=".09"/>
+ <path d="m-25-15 12 6" stroke-width="1.2"/>
+ <ellipse cx="-8" cy="-6" rx="1.25" ry="1.55" fill="${color}" stroke="none"/>
+ <path d="m9-10 18-9m-18 13 18-9" stroke-opacity=".55" stroke-width="1"/>
+ </g>`).join('')}</g>`;
 }
 function monitor(color) {
- return `<g stroke="#244783" stroke-width="2" stroke-linejoin="round">
- <path d="M-35 9 12 31 39 18-8-4Z" fill="#bad1fa"/>
- <path d="M-35 9V-26L-29-29 17-7V28L12 31Z" fill="#b1ccff"/>
- <path d="M-35 9V-26L12-4V31Z" fill="var(--panel)"/>
- <path stroke="${color}" stroke-width="2" fill="none" d="M-29-7l8 4 5-8 5 20 5-7 11 5"/>
- <path d="M-24 20 6 34-2 38-32 24Z" fill="#d1e2ff"/></g>`;
+ return `<g stroke="${color}" stroke-width="1.6" stroke-linejoin="round">
+ <path d="M-37 10-5-5 39 16 8 32-37 11V15L8 36 39 20V16" fill="var(--panel)"/>
+ <path d="m8 32 31-16v4L8 36Z" fill="${color}" fill-opacity=".14"/>
+ <path d="M-37 10V-33l6-3L8-17V30Z" fill="var(--panel)"/>
+ <path d="M-37 10V-33L3-14v43Z" fill="${color}" fill-opacity=".11"/>
+ <path d="M-32 8v-34l30 15v34Z" fill="var(--panel)"/>
+ <path d="m-28 1 7 3 4-9 5 15 6 2" fill="none" stroke-width="1.35"/>
+ <path d="m10 13 12-6 11 5-12 6Z" fill="${color}" fill-opacity=".13"/>
+ <path d="m7 23 7-4 6 3-7 4Z" fill="${color}" fill-opacity=".13"/>
+ </g>`;
+}
+function appliance(color, filtering) {
+ return `<g stroke="${color}" stroke-width="1.7" stroke-linejoin="round">
+ <path d="m-43-4 43-21 43 21L0 17Z" fill="var(--panel)"/>
+ <path d="M-43-4 0 17v20l-43-21Z" fill="var(--panel)"/>
+ <path d="M0 17 43-4v20L0 37Z" fill="var(--panel)"/>
+ <path d="M0 17 43-4v20L0 37Z" fill="${color}" fill-opacity=".13"/>
+ <path d="m-37 5 9 4v6l-9-4Zm14 7 9 4v6l-9-4Z" fill="${color}" fill-opacity=".15"/>
+ <path d="m11 22 22-11m-22 15 22-11" fill="none" stroke-opacity=".55"/>
+ <path d="M-23-44 0-53 23-44v14Q23-14 0-2q-23-12-23-28Z" fill="var(--panel)" stroke-width="2"/>
+ <path d="M0-49 19-42v12Q19-17 0-6Z" fill="${color}" fill-opacity=".12" stroke="none"/>
+ <path d="${filtering?'M-10-29l7 7 13-16':'M-11-29h5l3-8 5 14 4-6h5'}" fill="none" stroke-width="2.6" stroke-linecap="round"/>
+ </g>`;
 }
 function topology(l,m,t,playing,speed) {
  const blue='#346fee', red='#eb4762', green='#00a787';
  const shield=m.filtering?green:blue;
  function node(x,y,graphic,label,tag,color) {
    return `<g transform="translate(${x} ${y})">
-   <path d="M-59 10 0-19 59 10V18L0 47-59 18Z" fill="${color}" opacity=".18"/>
-   <path d="M-59 10 0-19 59 10 0 39Z" fill="var(--panel)" stroke="${color}" stroke-width="1.5"/>
+   <path d="m-47 23 48-24 55 27L8 50Z" fill="${color}" opacity=".10"/>
+   <path d="m-48 17 48-24 48 24L0 41Z" fill="var(--panel)" stroke="${color}" stroke-opacity=".26"/>
    ${graphic}
    <text y="69" font-weight="bold" font-size="16">${label}</text>
    <text y="86" fill="var(--sub)" font-size="12">${tag}</text></g>`;
@@ -32,11 +55,7 @@ function topology(l,m,t,playing,speed) {
    <rect x="-9" y="-6" width="18" height="12" rx="3" fill="${color}" stroke="white"/>
    <path d="M-6-4 0 1 6-4" stroke="white" fill="none"/></g>`).join('')}`;
  }
- const gateway=`<g transform="translate(0 -17)">
- <path d="M-45-31 0-49 45-31V-4Q45 31 0 54Q-45 31-45-4Z" fill="#153d8f"/>
- <path d="M-45-36 0-54 45-36V-9Q45 26 0 49Q-45 26-45-9Z" fill="var(--panel)" stroke="${shield}" stroke-width="3"/>
- <path d="M0-49 40-33V-9Q40 23 0 43Z" fill="${shield}" opacity=".12"/>
- <path d="${m.filtering?'M-20-5-5 10 22-19':'M-25-3H-13L-6-19 5 10 12-3H25'}" stroke="${shield}" stroke-width="5" stroke-linejoin="round" fill="none"/></g>`;
+ const gateway=appliance(shield,m.filtering);
  return `<style>@keyframes travel{to{offset-distance:100%}from{offset-distance:0%}}@media(prefers-reduced-motion:reduce){g{animation:none!important}}</style>
  ${wire('M130 75 H236 Q256 75 270 91 L331 151 Q338 159 347 159',blue,3)}
  ${m.rate?wire('M130 262 H236 Q256 262 270 247 L331 189 Q338 181 347 181',red,m.rate/l.scale>40?8:4):''}
