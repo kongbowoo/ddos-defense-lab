@@ -129,3 +129,13 @@ header{height:72px}
 .dashboard .event-panel{margin-top:12px}
 .dashboard header a{margin-left:0}
 @media(max-width:760px){.dashboard .board{grid-template-columns:1fr}}
+
+/* Use the viewport edges; retain gutters only between panels. */
+body{padding:0;min-height:100dvh;display:flex;flex-direction:column}
+header,main,.dashboard main{width:100%;max-width:none;margin:0}
+header{padding-inline:10px;flex:none}
+main,.dashboard main{flex:1;min-height:0}
+.dashboard main{display:flex;flex-direction:column}
+.dashboard main>small{padding-inline:10px}
+.dashboard .board,.dashboard .event-panel{min-width:0}
+@media(min-width:761px){.dashboard .board{flex:1}}
