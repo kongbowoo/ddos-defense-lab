@@ -10,7 +10,14 @@ $('rate').oninput=()=>$('rv').value=$('rate').value;
 $('threshold').oninput=()=>$('tv').value=$('threshold').value;
 async function tick(){if(busy)return;busy=true;try{
 const q=new URLSearchParams({intensity:running?$('rate').value:0,threshold:$('threshold').value,enabled:$('enabled').checked,policy:$('policy').value});
-const res=await fetch('/api/sample?'+q);if(!res.ok)throw Error('API');const x=await res.json();
+const normal = 1.2 + Math.random() * 0.5;
+const attack = Number(q.get('intensity')) * (0.85 + Math.random() * 0.3);
+const detected = attack > Number(q.get('threshold'));
+const ratios = {adaptive: 0.95, limit: 0.7, observe: 0};
+const ratio = detected && q.get('enabled') === 'true' ? ratios[q.get('policy')] : 0;
+const forwarded = normal + attack * (1 - ratio);
+const x = {attack, detected, ratio, forwarded, ingress: normal + attack,
+           delivery: Math.min(1, 5 / forwarded)};
 $('metrics').innerHTML=[[tr('入口流量','Ingress'),x.ingress.toFixed(2)+' Gbps'],[tr('攻击流量','Attack'),x.attack.toFixed(2)+' Gbps'],[tr('拦截率','Mitigation'),(x.ratio*100).toFixed(0)+'%'],[tr('业务通过率','Delivery'),(x.delivery*100).toFixed(1)+'%']].map(([k,v])=>'<section><small>'+k+'</small><div class="metric">'+v+'</div></section>').join('');
 $('status').textContent=x.detected?tr('检测到异常','Anomaly detected'):tr('正常监控','Normal traffic');
 if(last!==x.detected){log(x.detected?'检测到异常':'正常监控',x.detected?'Anomaly detected':'Normal traffic');last=x.detected}
