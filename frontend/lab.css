@@ -121,3 +121,11 @@ header{height:72px}
 .dashboard #events li{border-top:1px solid var(--line);padding:7px 14px}
 .dashboard #events li:nth-child(odd){background:var(--bg)}
 @media(max-width:760px){.dashboard .board{grid-template-columns:1fr}.dashboard #metrics{grid-template-columns:repeat(2,1fr)}.dashboard header{height:auto;min-height:60px;flex-wrap:wrap}.dashboard header h1{font-size:16px}}
+
+.dashboard main{max-width:1800px}
+.dashboard .board{grid-template-columns:minmax(0,1fr) clamp(278px,23vw,360px)}
+.dashboard #metrics section{border-top:2px solid var(--blue)}
+.dashboard #chart{background-image:linear-gradient(30deg,transparent 49%,var(--grid) 50%,transparent 51%),linear-gradient(-30deg,transparent 49%,var(--grid) 50%,transparent 51%);background-size:52px 30px}
+.dashboard .event-panel{margin-top:12px}
+.dashboard header a{margin-left:0}
+@media(max-width:760px){.dashboard .board{grid-template-columns:1fr}}
