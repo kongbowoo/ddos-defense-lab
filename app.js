@@ -22,8 +22,8 @@ $('metrics').innerHTML=[[tr('入口流量','Ingress'),x.ingress.toFixed(2)+' Gbp
 $('status').textContent=x.detected?tr('检测到异常','Anomaly detected'):tr('正常监控','Normal traffic');
 if(last!==x.detected){log(x.detected?'检测到异常':'正常监控',x.detected?'Anomaly detected':'Normal traffic');last=x.detected}
 history.push(x);if(history.length>60)history.shift();
-let svg='';for(let i=0;i<=5;i++){let y=220-i*40;svg+='<path d="M35 '+y+' H790" stroke="#283b55"/><text x="4" y="'+(y+4)+'" fill="#94a9c2">'+i*5+'</text>'}
-for(const [key,color] of [['ingress','#38bdf8'],['attack','#fb7185'],['forwarded','#34d399']]){let pts=history.map((v,i)=>(35+(60-history.length+i)*755/59)+','+(220-v[key]*8)).join(' ');svg+='<polyline fill="none" stroke="'+color+'" stroke-width="2" points="'+pts+'"/>'}
+let svg='';for(let i=0;i<=5;i++){let y=220-i*40;svg+='<path d="M35 '+y+' H790" stroke="var(--line)"/><text x="4" y="'+(y+4)+'" fill="var(--sub)">'+i*5+'</text>'}
+for(const [key,color] of [['ingress','var(--upstream)'],['attack','var(--attack)'],['forwarded','var(--downstream)']]){let pts=history.map((v,i)=>(35+(60-history.length+i)*755/59)+','+(220-v[key]*8)).join(' ');svg+='<polyline fill="none" stroke="'+color+'" stroke-width="2" points="'+pts+'"/>'}
 $('chart').innerHTML=svg;
 }catch(e){$('status').textContent=tr('数据连接失败','Data connection failed')}finally{busy=false}}
 labels();tick();setInterval(tick,1000);
