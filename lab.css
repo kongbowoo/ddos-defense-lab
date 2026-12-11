@@ -141,3 +141,20 @@ main,.dashboard main{flex:1;min-height:0}
 @media(min-width:761px){.dashboard .board{flex:1}}
 
 #stage.sequence-stage{background:var(--panel)}
+
+html,body{width:100%;height:100%;min-height:0;overflow:clip}
+.viewport-content{display:flex;flex-direction:column;transform-origin:top left;transform:scale(var(--viewport-scale,1))}
+.viewport-content>main{flex:1}
+.dashboard #chart{height:clamp(150px,38dvh,420px)}
+.dashboard #events li{padding-block:3px}
+@media(max-width:760px){
+ #list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
+ #list button{min-width:0;line-height:1.15;padding:5px;font-size:12px}
+ #list small{font-size:10px}
+ #dash{display:inline-block}
+ header .brand{min-width:0}
+ article{padding:8px 12px}
+ article p{margin-block:3px 7px}
+ .event{padding-block:4px}
+ #legend{flex-wrap:wrap}
+}
