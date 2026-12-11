@@ -23,13 +23,15 @@ function topology(l,m,t,playing,speed) {
    <path d="M-59 10 0-19 59 10V18L0 47-59 18Z" fill="${color}" opacity=".18"/>
    <path d="M-59 10 0-19 59 10 0 39Z" fill="var(--panel)" stroke="${color}" stroke-width="1.5"/>
    ${graphic}
-   <text y="67" font-weight="bold" font-size="17">${label}</text>
-   <text y="86" fill="var(--sub)" font-family="monospace" font-size="13">${tag}</text></g>`;
+   <rect x="-76" y="50" width="152" height="46" rx="3" fill="var(--panel)" stroke="var(--line)"/>
+   <path d="M-72 57v32" stroke="${color}" stroke-width="2"/>
+   <text y="69" font-weight="bold" font-size="16">${label}</text>
+   <text y="86" fill="var(--sub)" font-size="12">${tag}</text></g>`;
  }
  function wire(path,color,n) {
-   return `<path d="${path}" fill="none" stroke="${color}" stroke-width="2" stroke-dasharray="6 4"/>
+   return `<path d="${path}" fill="none" stroke="var(--panel)" stroke-width="10" stroke-linejoin="round"/><path d="${path}" fill="none" stroke="${color}" stroke-opacity=".7" stroke-width="2" stroke-linejoin="round"/>
    ${Array.from({length:n},(_,i)=>`<g style="offset-path:path('${path}');offset-distance:${(i+.45)*100/n}%;animation:travel ${2.6/speed}s linear ${-2.6*(i+.45)/n/speed}s infinite ${playing?'running':'paused'}">
-   <rect x="-8" y="-6" width="16" height="12" rx="2" fill="${color}" stroke="white"/>
+   <rect x="-9" y="-6" width="18" height="12" rx="3" fill="${color}" stroke="white"/>
    <path d="M-6-4 0 1 6-4" stroke="white" fill="none"/></g>`).join('')}`;
  }
  const gateway=`<g transform="translate(0 -17)">
@@ -38,29 +40,45 @@ function topology(l,m,t,playing,speed) {
  <path d="M0-49 40-33V-9Q40 23 0 43Z" fill="#001854" opacity=".17"/>
  <path d="${m.filtering?'M-20-5-5 10 22-19':'M-25-3H-13L-6-19 5 10 12-3H25'}" stroke="white" stroke-width="7" stroke-linejoin="round" fill="none"/></g>`;
  return `<style>@keyframes travel{to{offset-distance:100%}from{offset-distance:0%}}@media(prefers-reduced-motion:reduce){g{animation:none!important}}</style>
- ${wire('M130 75 L267 75 347 159',blue,3)}
- ${m.rate?wire('M130 262 L267 262 347 181',red,m.rate/l.scale>40?8:4):''}
+ ${wire('M130 75 H236 Q256 75 270 91 L331 151 Q338 159 347 159',blue,3)}
+ ${m.rate?wire('M130 262 H236 Q256 262 270 247 L331 189 Q338 181 347 181',red,m.rate/l.scale>40?8:4):''}
  ${wire('M439 159 H626',green,3)}
  ${m.rate?wire('M439 181 H626',red,m.filtering?1:6):''}
  ${node(82,65,monitor(blue),t('正常用户|Clients'),'192.0.2.10',blue)}
  ${node(82,252,[-26,25,0].map((x,i)=>`<g transform="translate(${x} ${i===2?6:-16}) scale(.62)">${l.reflect?rack(red):monitor(red)}</g>`).join(''),l.reflect?t('反射服务器|Reflectors'):t('攻击流量源|Attack sources'),'198.51.100.0/24',red)}
  ${node(393,160,gateway,'Anti-DDoS',m.filtering?t('清洗中|FILTERING'):t('观察中|OBSERVING'),shield)}
  ${node(676,160,rack(m.load>100?red:blue),t('业务服务器|Origin'),'203.0.113.8',blue)}
- <text x="530" y="135" font-weight="bold" fill="var(--green)">${t('业务流量|Service')}</text>
- <text x="213" y="245" fill="var(--red)">${m.rate?l.packet:t('待机|Idle')}</text>
+ <rect x="464" y="116" width="132" height="27" rx="3" fill="var(--panel)" stroke="var(--line)"/><text x="530" y="135" font-weight="bold" fill="var(--green)">${t('业务流量|Service')}</text>
+ <rect x="137" y="222" width="152" height="26" rx="3" fill="var(--panel)" stroke="var(--line)"/><text x="213" y="240" fill="var(--red)">${m.rate?l.packet:t('待机|Idle')}</text>
  <text x="530" y="212" fill="var(--red)">${m.rate?m.passed.toLocaleString('en-US')+' '+l.unit:''}</text>`;
 }
-function sequence(rows,step,names) {
- return names.map((name,i)=>`<rect x="${14+190*i}" y="9" width="152" height="30" fill="var(--panel)" stroke="var(--edge)"/>
- <text x="${90+190*i}" y="29" font-size="14" font-weight="bold">${name}</text>
- <path d="M${90+190*i} 39V346" stroke="var(--edge)" stroke-dasharray="3 4"/>`).join('')+
- rows.map(([a,b,label],i)=>{
-   const x=90+190*a,end=90+190*b,y=78+i*50,d=Math.sign(b-a);
-   return `<g opacity="${i>step?.45:1}">
-   ${i===step?`<rect x="10" y="${y-32}" width="740" height="46" fill="var(--soft)" stroke="var(--line)"/>`:''}
-   <path stroke="${a===1?'var(--red)':'var(--blue)'}" stroke-width="${i===step?2:1.3}" fill="none" d="M${x} ${y}H${end}M${end-8*d} ${y-4}L${end} ${y}L${end-8*d} ${y+4}"/>
-   <text x="${(x+end)/2}" y="${y-9}" font-size="14">${label}</text></g>`;
+function sequence(rows, step, names) {
+ const lane = index => 99 + 187 * index;
+ const actors = names.map((name, index) => {
+   const x = lane(index);
+   return `<rect x="${x-75}" y="8" width="150" height="34" rx="3" fill="var(--panel)" stroke="var(--edge)"/>
+   <rect x="${x-75}" y="8" width="150" height="3" fill="${index===1?'var(--red)':'var(--blue)'}"/>
+   <text x="${x}" y="30" font-size="14" font-weight="bold">${name}</text>
+   <path d="M${x} 42V350" stroke="var(--edge)" stroke-dasharray="3 5"/>`;
  }).join('');
+ const backgrounds = rows.map((_, index) => {
+   const y = 49 + index * 50;
+   return `<rect x="10" y="${y}" width="740" height="46" rx="3" fill="${index===step?'var(--soft)':'var(--panel)'}" fill-opacity="${index===step?1:.65}" stroke="var(--line)"/>`;
+ }).join('');
+ const messages = rows.map(([from, to, label], index) => {
+   const x = lane(from), end = lane(to), y = 81 + index * 50;
+   const direction = Math.sign(end - x);
+   const active = index === step;
+   const color = from === 1 || to === 1 ? 'var(--red)' : 'var(--blue)';
+   return `<g opacity="${index>step?.64:1}">
+   <circle cx="25" cy="${y-8}" r="9" fill="${active?color:'var(--soft)'}"/>
+   <text x="25" y="${y-4}" font-size="10" fill="${active?'white':'var(--sub)'}">${index+1}</text>
+   <path d="M${x} ${y}H${end}" stroke="${color}" stroke-width="${active?2:1.25}"/>
+   <path d="M${end} ${y}l${-9*direction} -4v8Z" fill="${color}"/>
+   <circle cx="${x}" cy="${y}" r="${active?4:2.5}" fill="${color}"/>
+   <text x="${(x+end)/2}" y="${y-10}" font-size="14" font-weight="${active?'bold':'normal'}">${label}</text></g>`;
+ }).join('');
+ return backgrounds + actors + messages;
 }
 
 // Selected exchanges. The last two rows branch on the policy switch.
