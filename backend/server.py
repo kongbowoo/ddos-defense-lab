@@ -1,10 +1,11 @@
+from pathlib import Path
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlsplit,parse_qs
 import json
 from engine import sample
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self,*args,**kwargs):
-        super().__init__(*args,directory="/app/frontend",**kwargs)
+        super().__init__(*args,directory=str(Path(__file__).resolve().parents[1] / "frontend"),**kwargs)
     def do_GET(self):
         u=urlsplit(self.path)
         if u.path not in ("/api/sample","/health"):

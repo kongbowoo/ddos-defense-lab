@@ -1,0 +1,95 @@
+// Each string pair is Chinese | English. Numbers are illustrative assumptions.
+const lessons = [
+{
+ name:'SYN Flood', layer:4, ref:'4.3', packet:'TCP SYN · :443', normal:'SYN → SYN/ACK → ACK',
+ target:'半连接队列|SYN backlog', method:'SYN Cookie 代理|SYN cookie proxy',
+ cause:'服务器回复 SYN/ACK 后等待最后的 ACK。大量未完成的握手占住队列，让新用户无法建连。|After SYN/ACK, the server waits for ACK. Incomplete handshakes crowd out new connections.',
+ check:'SYN 增多，握手完成率下降|More SYNs, fewer completed handshakes',
+ action:'代理把校验值放进 SYN/ACK 的序列号。收到有效 ACK 后才向源站建连，未回应的请求不占源站队列。|The proxy encodes a cookie in SYN/ACK and opens an origin connection only after a valid ACK.',
+ limit:'通过校验只能证明能收到回包。真实僵尸主机仍可完成握手。|Reachability does not prove intent. Bots can complete the handshake.',
+ unit:'SYN/s', scale:100, capacity:4096, cost:4, base:100, pass:.03,
+ formula:'未完成 SYN/s × 平均等待 4 秒，另加 100 个正常半连接。|Pending SYN/s × 4 seconds of waiting plus 100 legitimate half-open connections.'
+},
+{
+ name:'ACK Flood', layer:4, ref:'4.4.2', packet:'TCP ACK · :443', normal:'ACK · ESTABLISHED',
+ target:'状态查找|State lookups', method:'会话状态校验|State validation',
+ cause:'大量 ACK 找不到对应连接，反复查表与异常处理占用 CPU。|Unmatched ACKs consume CPU on lookups and exception handling.',
+ check:'无会话 ACK 比例升高|Rising unmatched ACK share',
+ action:'在上游按五元组匹配已建立的会话，保留有效流量，限制无状态匹配的 ACK。|Match established flows by five-tuple upstream and limit unmatched ACKs.',
+ limit:'非对称路由可能让设备看不到握手，需要同步状态或退回限速。|Asymmetric paths can hide handshakes. Synchronize state or fall back to rate limits.',
+ unit:'pps',scale:5000,capacity:200000,cost:1,base:30000,pass:.06,
+ formula:'每包查表一次，正常流量每秒查表 30,000 次。|One lookup per packet plus 30,000 legitimate lookups/s.'
+},
+{
+ name:'UDP Flood',layer:4,ref:'5.3',packet:'UDP · 800 B',normal:'UDP · service',
+ target:'入口带宽|Ingress link',method:'端口策略与限速|Port filtering',
+ cause:'UDP 没有建连步骤。大量数据报占满接入链路，正常业务也会丢包。|UDP has no handshake. Datagrams fill the access link and displace legitimate packets.',
+ check:'非业务端口流量突增|Unexpected destination ports surge',
+ action:'在瓶颈上游按业务端口过滤，对允许的服务单独设置速率预算。|Filter unused ports upstream and assign a rate budget to each allowed service.',
+ limit:'同端口可能承载 QUIC 等业务。统一限速会影响正常突发。|QUIC can share a busy port. A single cap can harm legitimate bursts.',
+ unit:'pps',scale:4000,capacity:1000,cost:.0064,base:150,pass:.12,
+ formula:'每包 800 字节，按 8 倍换算为比特，加正常 150 Mbit/s，忽略链路开销。|800 bytes per packet × 8 bits/byte plus 150 Mbit/s, excluding link overhead.'
+},
+{
+ name:'DNS Request Flood',layer:7,ref:'2.3',packet:'DNS Q · A',normal:'A www.example',
+ target:'解析预算|DNS processing',method:'分域限速|Zone quotas',
+ cause:'集中查询挤占权威服务器的处理时间，同一服务上的其他域也可能超时。|Concentrated queries consume authoritative DNS capacity and delay unrelated zones.',
+ check:'单域 QPS 偏离基线|Zone QPS above baseline',
+ action:'分别统计各域名的查询速率，在上游限制异常域的超额查询，给其他域保留预算。|Meter each zone upstream and cap excess queries to preserve capacity for others.',
+ limit:'热点事件也会引起突增。大递归解析器代表许多用户，单按源 IP 限制容易误伤。|Flash crowds also spike. One resolver IP can represent many users.',
+ unit:'QPS',scale:1000,capacity:40000,cost:1,base:8000,pass:.15,
+ formula:'每次查询计一个处理单位，正常负载为 8,000 QPS。|One unit per query plus 8,000 ordinary queries/s.'
+},
+{
+ name:'DNS Reflection',layer:4,ref:'2.4.3',packet:'UDP :53 · QR=1',normal:'DNS · matched ID',
+ target:'回包带宽|Reply bandwidth',method:'响应关联|Reply matching',reflect:true,
+ cause:'反射器把较大的 DNS 应答送到被冒用地址的主机。受害者没有发出这些查询，入口却被占满。|Resolvers send large replies to a spoofed address. Unsolicited responses fill the victim’s link.',
+ check:'应答激增且缺少对应查询|Replies without matching queries',
+ action:'在上游关联查询与应答的地址、端口、事务 ID 和问题区，限制无法匹配的应答。|Match addresses, ports, transaction IDs and questions upstream. Limit unmatched replies.',
+ limit:'需要双向可见。链路已经拥塞时，本地丢包无法恢复上游带宽。|Both directions must be visible. Local drops cannot recover upstream capacity.',
+ unit:'pps',scale:2000,capacity:1000,cost:.0112,base:120,pass:.04,
+ formula:'每份应答 1,400 字节，另加正常 120 Mbit/s。输入已是反射后的速率。|1,400 bytes per reply plus 120 Mbit/s. Input is measured after reflection.'
+},
+{
+ name:'HTTP GET Flood',layer:7,ref:'3.3',packet:'GET /search',normal:'GET /home',
+ target:'查询 CPU|Search CPU',method:'接口成本限流|Route budgets',
+ cause:'动态搜索请求会触发数据库查询。即使带宽充足，工作线程也可能排满。|Dynamic searches trigger database work. Workers can saturate even with spare bandwidth.',
+ check:'搜索频率、后端延迟上升|Search rate and latency increase',
+ action:'在 TLS 终止后按路由和会话累计开销。对超额请求返回 429，把查询预算留给其他用户。|After TLS termination, meter route and session costs. Return 429 for excess work.',
+ limit:'共享会话或促销高峰可能被误判。缓存只能复用语义相同且允许共享的结果。|Shared sessions can be misclassified. Cache only equivalent, shareable responses.',
+ unit:'RPS',scale:100,capacity:8000,cost:3,base:1600,pass:.18,
+ formula:'每次搜索消耗 3 ms CPU，正常业务 1,600 ms/s，8 核预算 8,000 ms/s。|3 CPU ms/search plus 1,600 ms/s of ordinary work on eight cores.'
+},
+{
+ name:'HTTP POST Flood',layer:7,ref:'3.4',packet:'POST /orders',normal:'POST /checkout',
+ target:'数据库连接池|DB pool',method:'并发准入|Concurrency cap',
+ cause:'提交请求触发写事务。连接在事务结束前一直占用，后续用户只能排队。|Writes hold database connections until commit. New transactions queue behind them.',
+ check:'写入并发与排队时间上升|Write concurrency and wait rise',
+ action:'网关在读取和执行业务前校验身份与配额，限制写入并发并为关键事务预留连接。|Validate identity and quotas before processing. Cap concurrent writes and reserve critical slots.',
+ limit:'已提交的写操作不能随意重试。客户端重试需要幂等机制。|Retries of committed writes need idempotency safeguards.',
+ unit:'RPS',scale:50,capacity:200,cost:.12,base:40,pass:.10,
+ formula:'到达率 × 平均持有 120 ms，加正常 40 个连接，估算稳态并发需求。|Arrival rate × 120 ms average hold plus 40 legitimate connections, at steady state.'
+},
+{
+ name:'NTP Reflection',layer:4,ref:'5.1.2',packet:'UDP :123 · reply',normal:'NTP · matched',
+ target:'时间同步带宽|NTP bandwidth',method:'上游白名单|Upstream allowlist',reflect:true,
+ cause:'大量非预期的时间服务应答汇聚到同一地址，挤占其他业务的网络容量。|Unsolicited time service replies converge on one address and crowd out other traffic.',
+ check:'非授时源应答突增|Unexpected time sources surge',
+ action:'对只使用固定授时源的网络，在上游保留受信来源和匹配请求的回包，限制其他应答。|For fixed time peers, preserve replies from known peers matching requests and cap others upstream.',
+ limit:'动态时间服务器池会变化，白名单需要同步。仅靠源端口无法证明来源。|Dynamic pools change. A source port alone cannot authenticate a peer.',
+ unit:'pps',scale:3000,capacity:1000,cost:.008,base:100,pass:.05,
+ formula:'按受害侧每包 1,000 字节和正常 100 Mbit/s 计算，包长仅为示例。|Assume 1,000 bytes per received packet plus 100 Mbit/s. Sizes are illustrative.'
+}
+];
+
+// Six independent steady-state snapshots, not a packet-level time series.
+function sampleLesson(lesson, step, intensity, enabled) {
+ const rate = Math.round([0,.35,1,1,1,1][step]*lesson.scale*intensity);
+ const filtering = enabled && step >= 4;
+ const passed = filtering ? Math.round(rate * lesson.pass) : rate;
+ const demand = lesson.base + passed * lesson.cost;
+ return {rate, passed, blocked:rate-passed, filtering,
+   load:Math.round(100*demand/lesson.capacity),
+   served:Math.min(100,Math.round(100*lesson.capacity/demand))};
+}
+if(typeof module !== 'undefined') module.exports={lessons,sampleLesson};

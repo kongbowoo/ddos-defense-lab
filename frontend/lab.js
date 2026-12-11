@@ -1,0 +1,114 @@
+const el=id=>document.getElementById(id);
+let en=false, lesson=0, filter=0, step=2, enabled=true, view=0, intensity=70, timer=null;
+const t=pair=>pair.split('|')[en?1:0]||pair.split('|')[0];
+const fmt=n=>n.toLocaleString('en-US');
+const dot=c=>`<i class="dot ${c}"></i>`;
+function choices(id,labels,selected,callback) {
+ el(id).innerHTML=labels.map((label,i)=>`<button aria-pressed="${selected===i}" class="${i===selected?'active':''}">${t(label)}</button>`).join('');
+ Array.from(el(id).children).forEach((btn,i)=>btn.onclick=()=>callback(i));
+}
+function stop(){clearInterval(timer);timer=null}
+function jump(n){stop();step=n;render()}
+function play(){
+ if(timer)stop();
+ else{
+   if(step===5)step=0;
+   timer=setInterval(()=>{if(++step===5)stop();render()},4000/parseFloat(el('speed').value));
+ }
+ render();
+}
+function render(){
+ const l=lessons[lesson], m=sampleLesson(l,step,intensity,enabled);
+ document.documentElement.lang=en?'en':'zh-CN';
+ const text=(id,label)=>el(id).textContent=t(label);
+ text('layer',l.layer===4?'传输层|TRANSPORT':'应用层|APPLICATION');
+ el('layers').innerHTML=Array.from({length:7},(_,i)=>`<span class="${i+1===l.layer?'active':''}">${i+1}</span>`).join('');
+ text('dash','流量仪表盘|Dashboard');
+ text('lang','EN|中文');
+ text('theme',document.body.classList.contains('dark')?'☀ 浅色|☀ Light':'☾ 深色|☾ Dark');
+ text('catalog','攻击场景  /  08|ATTACKS  /  08');
+ choices('filters',['全部|All','传输层 L4|L4','应用层 L7|L7'],filter,i=>{
+   filter=i;
+   if(i&&lessons[lesson].layer!==[0,4,7][i]){
+     lesson=lessons.findIndex(item=>item.layer===[0,4,7][i]);jump(0);
+   }else render();
+ });
+ el('list').replaceChildren();
+ lessons.forEach((item,i)=>{
+   if(filter&&item.layer!==[0,4,7][filter])return;
+   const btn=document.createElement('button');
+   btn.className=i===lesson?'selected':'';
+   btn.setAttribute('aria-pressed',i===lesson);
+   btn.innerHTML=dot(item.layer===4?'blue':'green')+`<div>${item.name}<small>${t(item.method)}</small></div>`;
+   btn.onclick=()=>{lesson=i;jump(0)};
+   el('list').append(btn);
+   if(i===lesson&&matchMedia('(max-width:760px)').matches)el('list').scrollLeft=btn.offsetLeft-15;
+ });
+ choices('views',['◇ 网络拓扑|◇ Network','⇄ 交互时序|⇄ Sequence'],view,i=>{view=i;render()});
+ text('protect',enabled?'● 自动防护 开|● Auto ON':'○ 自动防护 关|○ Auto OFF');
+ el('protect').className=enabled?'':'off';
+ el('protect').setAttribute('aria-pressed',enabled);
+ const names=[t('正常用户|Client'),l.reflect?t('反射端|Reflector'):t('攻击源|Sources'),'Anti-DDoS',t('业务服务器|Origin')];
+ const rows=[
+   [0,3,l.normal,'正常基线|Baseline'],
+   [1,2,l.packet,'流量上升|Ramp'],
+   [2,3,t(l.target)+t(' · 峰值| · Peak'),'峰值负载|Peak'],
+   [1,2,t(l.check),'异常检测|Detection'],
+   [1,2,enabled?t(l.method):t('记录异常|Log only'),enabled?'执行防护|Filter':'观察模式|Observe'],
+   [2,3,t('剩余异常流量|Residual')+' '+fmt(sampleLesson(l,5,intensity,enabled).passed)+' '+l.unit,'效果验证|Verify']
+ ];
+ el('drawing').innerHTML=`<svg viewBox="0 0 760 360" role="img" aria-label="${l.name} ${t(rows[step][3])}" text-anchor="middle" fill="var(--ink)" font-size="16">${view?sequence(exchanges(l,enabled,t),step,names):topology(l,m,t,!!timer,parseFloat(el('speed').value))}</svg>`;
+ el('legend').innerHTML=view?t('代表性交互 · × 表示丢弃 · 省略中间跳点|Selected exchanges · × drop · intermediate hops omitted'):
+   ['正常请求|Normal','异常流量|Attack','业务转发|Service'].map((s,i)=>`<span>${dot(['blue','red','green'][i])} ${t(s)}</span>`).join('');
+ el('meters').innerHTML=[
+   [t('异常输入|Attack')+' · '+l.unit,fmt(m.rate),'red'],
+   [t('已过滤|Filtered')+' · '+l.unit,fmt(m.blocked),'green'],
+   [t('需求 / 容量|Demand / cap'),m.load+'%',m.load>100?'red':'blue'],
+   [t('业务满足率|Served'),m.served+'%',m.served<100?'red':'green']
+ ].map(([key,v,c])=>`<div><small>${key}</small><strong class="${c}">${v}</strong></div>`).join('');
+ text('overview','原理解析|EXPLAINER');
+ const explanations=[
+   t('正常业务使用部分容量，观察下方的需求占比。|Normal traffic consumes part of the available capacity.'),
+   t('异常流量升至设定峰值的 35%，此时只观察。|Attack traffic rises to 35% of peak. No filtering yet.'),
+   t(l.target)+(m.load>100?t('需求超过容量，正常业务受挤压。| demand exceeds capacity.'):t('仍有足够的处理容量。| demand fits within capacity.')),
+   t(l.check)+t('。这是预设检测信号，需结合正常基线复核。|. This scripted signal needs baseline validation.'),
+   enabled?t(l.action):t('只记录异常，所有流量继续转发。|Observe only. All traffic passes.'),
+   t('同等输入下，业务满足率从 |At equal input, service goes from ')+sampleLesson(l,2,intensity,false).served+'% → '+m.served+'%。'.replace('。',en?'.':'。')
+ ];
+ el('detail').innerHTML=`<h1>${l.name}</h1><small>L${l.layer} · § ${l.ref} · ${t(l.target)}</small>
+ <p>${t(l.cause)}</p>
+ <b class="green">${t('防御原理|DEFENSE')} · ${t(l.method)}</b><p>${t(l.action)}</p>
+ <b class="blue">0${step+1} / 06　${t(rows[step][3])}</b><p aria-live="polite">${step===4&&enabled?t('上游过滤 |Upstream filters ')+fmt(m.blocked)+' '+l.unit:explanations[step]}</p>
+ <label for="level">${t('攻击峰值|Peak rate')} <b>${fmt(intensity*l.scale)} ${l.unit}</b></label>
+ <input type="range" id="level" min="5" max="100" step="5" value="${intensity}">
+ <button id="read">${t('模型假设与防护边界|Model & limitations')}</button>`;
+ el('level').onchange=e=>{intensity=+e.target.value;render();el('level').focus()};
+ el('level').oninput=e=>{el('detail').querySelector('label b').textContent=fmt(+e.target.value*l.scale)+' '+l.unit};
+ el('read').onclick=()=>{stop();render();document.querySelector('dialog').showModal()};
+ el('notes').innerHTML=`<h1>${l.name}</h1><p>${t(l.limit)}</p>
+ <b>${t('教学模型 · 仅本地计算|Local illustrative model')}</b>
+ <p>${t(l.formula)} ${t('容量|Capacity')} = ${fmt(l.capacity)}. ${t('第 5 步起开启防护时，假设过滤率为 |With protection enabled from step 5, assumed filtering is ')}${Math.round(100*(1-l.pass))}%.</p>
+ <p>${t('每步是独立稳态估计。按比例分配容量，业务满足率取容量除以需求，上限为 100%。忽略误伤、排队历史和设备开销。检测事件按脚本触发，参数不代表厂商实测。|Independent steady states. Served = capacity / demand, capped at 100%, with proportional sharing. Ignores false positives, queue history and overhead. Detection is scripted. No vendor benchmarks.')}</p>
+ <a href="https://www.sanmin.com.tw/product/index/006902208" target="_blank" rel="noopener">《华为Anti-DDoS技术漫谈》§ ${l.ref}</a>
+ <a href="dashboard.html">${t('流量仪表盘|Dashboard')}</a>`;
+ text('timeline','事件回放|EVENTS');
+ el('counter').textContent='0'+(step+1)+' / 06';
+ text('play',timer?'Ⅱ 暂停|Ⅱ Pause':step===5?'▶ 重播|▶ Replay':'▶ 播放|▶ Play');
+ text('next','单步 ▸|Step ▸');
+ el('back').disabled=step===0;el('next').disabled=step===5;
+ el('back').title=t('上一步|Previous');el('reset').title=t('回到基线|Reset');
+ el('progress').style.width=(step+1)*100/6+'%';
+ const cells=items=>items.map(v=>`<span>${v}</span>`).join('');
+ el('events').innerHTML='<div class="event head">'+cells(['#','阶段|Stage','源|Source','目的|Destination','报文 / 事件|Packet / event','满足率|Served'].map(t))+'</div>'+
+ rows.map(([a,b,label,phase],i)=>`<button class="event ${i===step?'current':''}">${cells(['0'+(i+1),t(phase),names[a],names[b],label,sampleLesson(l,i,intensity,enabled).served+'%'])}</button>`).join('');
+ el('events').querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>jump(i));
+}
+el('play').onclick=play;
+el('next').onclick=()=>jump(Math.min(step+1,5));
+el('back').onclick=()=>jump(Math.max(step-1,0));
+el('reset').onclick=()=>jump(0);
+el('lang').onclick=()=>{en=!en;render()};
+el('theme').onclick=()=>{document.body.classList.toggle('dark');render()};
+el('speed').onchange=()=>{if(timer){stop();play()}};
+el('protect').onclick=()=>{enabled=!enabled;jump(step<4?4:step)};
+render();
