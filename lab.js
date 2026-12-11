@@ -90,7 +90,7 @@ function render(){
  <p>${t(l.formula)} ${t('容量|Capacity')} = ${fmt(l.capacity)}. ${t('第 5 步起开启防护时，假设过滤率为 |With protection enabled from step 5, assumed filtering is ')}${Math.round(100*(1-l.pass))}%.</p>
  <p>${t('每步是独立稳态估计。按比例分配容量，业务满足率取容量除以需求，上限为 100%。忽略误伤、排队历史和设备开销。检测事件按脚本触发，参数不代表厂商实测。|Independent steady states. Served = capacity / demand, capped at 100%, with proportional sharing. Ignores false positives, queue history and overhead. Detection is scripted. No vendor benchmarks.')}</p>
  <a href="https://www.sanmin.com.tw/product/index/006902208" target="_blank" rel="noopener">《华为Anti-DDoS技术漫谈》§ ${l.ref}</a>
- <a href="dashboard.html">${t('流量仪表盘|Dashboard')}</a>`;
+ <a href="dashboard.html?v=unified2">${t('流量仪表盘|Dashboard')}</a>`;
  text('timeline','事件回放|EVENTS');
  el('counter').textContent='0'+(step+1)+' / 06';
  text('play',timer?'Ⅱ 暂停|Ⅱ Pause':step===5?'▶ 重播|▶ Replay':'▶ 播放|▶ Play');
