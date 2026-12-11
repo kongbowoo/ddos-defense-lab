@@ -51,13 +51,14 @@ function topology(l,m,t,playing,speed) {
  <text x="530" y="212" fill="var(--red)">${m.rate?m.passed.toLocaleString('en-US')+' '+l.unit:''}</text>`;
 }
 function sequence(rows,step,names) {
- return names.map((name,i)=>`<text x="${90+190*i}" y="30" font-weight="bold">${name}</text>
- <path d="M${90+190*i} 44V346" stroke="var(--edge)" stroke-dasharray="5 4"/>`).join('')+
+ return names.map((name,i)=>`<rect x="${14+190*i}" y="9" width="152" height="30" fill="var(--panel)" stroke="var(--edge)"/>
+ <text x="${90+190*i}" y="29" font-size="14" font-weight="bold">${name}</text>
+ <path d="M${90+190*i} 39V346" stroke="var(--edge)" stroke-dasharray="3 4"/>`).join('')+
  rows.map(([a,b,label],i)=>{
    const x=90+190*a,end=90+190*b,y=78+i*50,d=Math.sign(b-a);
    return `<g opacity="${i>step?.45:1}">
-   ${i===step?`<rect x="10" y="${y-32}" width="740" height="46" fill="var(--soft)"/>`:''}
-   <path stroke="${a===1?'var(--red)':'var(--blue)'}" stroke-width="2" fill="none" d="M${x} ${y}H${end}l${-9*d}-6m${9*d} 6l${-9*d} 6"/>
+   ${i===step?`<rect x="10" y="${y-32}" width="740" height="46" fill="var(--soft)" stroke="var(--line)"/>`:''}
+   <path stroke="${a===1?'var(--red)':'var(--blue)'}" stroke-width="${i===step?2:1.3}" fill="none" d="M${x} ${y}H${end}M${end-8*d} ${y-4}L${end} ${y}L${end-8*d} ${y+4}"/>
    <text x="${(x+end)/2}" y="${y-9}" font-size="14">${label}</text></g>`;
  }).join('');
 }
