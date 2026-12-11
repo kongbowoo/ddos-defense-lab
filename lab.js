@@ -1,3 +1,10 @@
+const defenseNotes = {
+  "DNS Request Flood": "按递归与权威服务分别建立基线。源可达性验证可辅助识别伪造源；对可达来源仍按域和解析器限速。仅见请求时，可看新子域名比例；NXDOMAIN 比例需见到响应。|Baseline recursive and authoritative services separately. Reachability checks can help identify spoofing. Quota reachable sources by zone and resolver. On request-only paths, track new names; NXDOMAIN rates require replies.",
+  "DNS Reflection": "统计目标的应答速率，并关联查询状态。真实反射器也会发送有效应答，源可达性不能代替查询关联。只有单向流量时宜使用上游清洗或保守限速。|Track response rates and match outstanding queries. Real reflectors can send valid replies, so reachability does not replace query matching. Use upstream mitigation or conservative rate limits on one-way paths.",
+  "HTTP GET Flood": "按目标服务发现异常，再按路由和会话定位。浏览器可用挑战，API 按凭据与路由限流。HTTPS 的路径与 Cookie 在授权的 TLS 终止点检查，握手负载另设预算。|Detect at service level, then inspect routes and sessions. Use browser challenges or credential and route limits for APIs. Inspect HTTPS paths and cookies at authorized TLS termination, with a separate handshake budget.",
+  "HTTP POST Flood": "在处理请求体和执行写入前检查凭据、请求体大小和并发预算。交互页面可在提交前完成挑战。HTTPS 在授权的 TLS 终止点实施相同策略。|Check credentials, body size and concurrency before processing bodies or performing writes. Challenge browser users before submission. Apply the same controls to HTTPS at authorized TLS termination."
+};
+
 const el=id=>document.getElementById(id);
 let en=false, lesson=0, filter=0, step=2, enabled=true, view=0, intensity=70, timer=null;
 const t=pair=>pair.split('|')[en?1:0]||pair.split('|')[0];
@@ -87,6 +94,7 @@ function render(){
  el('level').oninput=e=>{el('detail').querySelector('label b').textContent=fmt(+e.target.value*l.scale)+' '+l.unit};
  el('read').onclick=()=>{stop();render();document.querySelector('dialog').showModal()};
  el('notes').innerHTML=`<h1>${l.name}</h1><p>${t(l.limit)}</p>
+ ${defenseNotes[l.name] ? `<p>${t(defenseNotes[l.name])}</p><a href="https://cshihong.github.io/2019/05/14/%E5%BA%94%E7%94%A8%E5%B1%82-DNS-HTTP-HTTPS-%E6%94%BB%E5%87%BB%E4%B8%8E%E9%98%B2%E5%BE%A1%E5%8E%9F%E7%90%86/" target="_blank" rel="noopener">${t("应用层防御参考|Application-layer defense reference")}</a>` : ""}
  <b>${t('教学模型 · 仅本地计算|Local illustrative model')}</b>
  <p>${t(l.formula)} ${t('容量|Capacity')} = ${fmt(l.capacity)}. ${t('第 5 步起开启防护时，假设过滤率为 |With protection enabled from step 5, assumed filtering is ')}${Math.round(100*(1-l.pass))}%.</p>
  <p>${t('每步是独立稳态估计。按比例分配容量，业务满足率取容量除以需求，上限为 100%。忽略误伤、排队历史和设备开销。检测事件按脚本触发，参数不代表厂商实测。|Independent steady states. Served = capacity / demand, capped at 100%, with proportional sharing. Ignores false positives, queue history and overhead. Detection is scripted. No vendor benchmarks.')}</p>
