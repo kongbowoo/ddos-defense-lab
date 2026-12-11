@@ -221,3 +221,14 @@ aside h2{font-size:17px}
  #list small{font-size:10px}
  .dashboard .metric{font-size:20px}
 }
+
+:root{--mono:"Noto Sans Mono",ui-monospace,Consolas,"Liberation Mono","Microsoft YaHei",monospace}
+.brand{font-weight:800;line-height:24px;letter-spacing:1.7px}
+nav h2,aside h2,#flow h2,.dashboard section h2{font-weight:800;line-height:26px;letter-spacing:.06em}
+#detail h1{font-weight:800;line-height:34px;letter-spacing:.06em}
+#detail>small{font-weight:500;line-height:18px;letter-spacing:.35px}
+#detail p{font-weight:500;line-height:19.5px}
+#flow .event:not(.head){font-weight:500;letter-spacing:.375px}
+#stage:not(.sequence-stage) #drawing svg>g[transform]>text:first-of-type{font-weight:800;letter-spacing:.62px}
+#list button{font-weight:700}
+@media(max-width:760px){.brand{line-height:18px;letter-spacing:.5px}}
