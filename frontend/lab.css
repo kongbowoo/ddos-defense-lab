@@ -139,3 +139,5 @@ main,.dashboard main{flex:1;min-height:0}
 .dashboard main>small{padding-inline:10px}
 .dashboard .board,.dashboard .event-panel{min-width:0}
 @media(min-width:761px){.dashboard .board{flex:1}}
+
+#stage.sequence-stage{background:var(--panel)}

@@ -18,6 +18,7 @@ function play(){
  render();
 }
 function render(){
+ el('stage').classList.toggle('sequence-stage',Boolean(view));
  const l=lessons[lesson], m=sampleLesson(l,step,intensity,enabled);
  document.documentElement.lang=en?'en':'zh-CN';
  const text=(id,label)=>el(id).textContent=t(label);
@@ -57,7 +58,7 @@ function render(){
    [1,2,enabled?t(l.method):t('记录异常|Log only'),enabled?'执行防护|Filter':'观察模式|Observe'],
    [2,3,t('剩余异常流量|Residual')+' '+fmt(sampleLesson(l,5,intensity,enabled).passed)+' '+l.unit,'效果验证|Verify']
  ];
- el('drawing').innerHTML=`<svg viewBox="0 0 760 360" role="img" aria-label="${l.name} ${t(rows[step][3])}" text-anchor="middle" fill="var(--ink)" font-size="16">${view?sequence(exchanges(l,enabled,t),step,names):topology(l,m,t,!!timer,parseFloat(el('speed').value))}</svg>`;
+ el('drawing').innerHTML=`<svg viewBox="0 0 760 360" role="img" aria-label="${l.name} ${t(rows[step][3])}" text-anchor="middle" fill="var(--ink)" font-size="16">${view?sequence(exchanges(l,enabled,t),step,names,t):topology(l,m,t,!!timer,parseFloat(el('speed').value))}</svg>`;
  el('legend').innerHTML=view?t('代表性交互 · × 表示丢弃 · 省略中间跳点|Selected exchanges · × drop · intermediate hops omitted'):
    ['正常请求|Normal','异常流量|Attack','业务转发|Service'].map((s,i)=>`<span>${dot(['blue','red','green'][i])} ${t(s)}</span>`).join('');
  el('meters').innerHTML=[
