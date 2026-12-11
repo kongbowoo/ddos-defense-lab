@@ -39,7 +39,7 @@ function appliance(color, filtering) {
  </g>`;
 }
 function topology(l,m,t,playing,speed) {
- const blue='#346fee', red='#eb4762', green='#00a787';
+ const blue='var(--blue)', red='var(--red)', green='var(--green)';
  const shield=m.filtering?green:blue;
  function node(x,y,graphic,label,tag,color) {
    return `<g transform="translate(${x} ${y})">
@@ -57,17 +57,17 @@ function topology(l,m,t,playing,speed) {
  }
  const gateway=appliance(shield,m.filtering);
  return `<style>@keyframes travel{to{offset-distance:100%}from{offset-distance:0%}}@media(prefers-reduced-motion:reduce){g{animation:none!important}}</style>
- ${wire('M130 75 H236 Q256 75 270 91 L331 151 Q338 159 347 159',blue,3)}
- ${m.rate?wire('M130 262 H236 Q256 262 270 247 L331 189 Q338 181 347 181',red,m.rate/l.scale>40?8:4):''}
- ${wire('M439 159 H626',green,3)}
- ${m.rate?wire('M439 181 H626',red,m.filtering?1:6):''}
+ ${wire('M130 81 H230 Q250 81 264 96 L325 161 Q337 173 350 173',blue,3)}
+ ${m.rate?wire('M130 267 H238 Q254 267 268 253 L327 199 Q337 190 350 190',red,m.rate/l.scale>40?8:4):''}
+ ${wire('M436 173 H643',green,3)}
+ ${m.passed?wire('M436 192 H643',red,m.filtering?1:5):''}
  ${node(82,65,monitor(blue),t('正常用户|Clients'),'192.0.2.10',blue)}
  ${node(82,252,[-26,25,0].map((x,i)=>`<g transform="translate(${x} ${i===2?6:-16}) scale(.62)">${l.reflect?rack(red):monitor(red)}</g>`).join(''),l.reflect?t('反射服务器|Reflectors'):t('攻击流量源|Attack sources'),'198.51.100.0/24',red)}
  ${node(393,160,gateway,'Anti-DDoS',m.filtering?t('清洗中|FILTERING'):t('观察中|OBSERVING'),shield)}
- ${node(676,160,rack(m.load>100?red:blue),t('业务服务器|Origin'),'203.0.113.8',blue)}
- <text x="530" y="135" font-weight="bold" fill="var(--green)">${t('业务流量|Service')}</text>
- <text x="213" y="240" fill="var(--red)">${m.rate?l.packet:t('待机|Idle')}</text>
- <text x="530" y="212" fill="var(--red)">${m.rate?m.passed.toLocaleString('en-US')+' '+l.unit:''}</text>`;
+ ${node(676,160,rack(m.load>100?red:blue),t('业务服务器|Origin'),'203.0.113.8',m.load>100?red:blue)}
+ <text x="534" y="151" font-size="14" font-weight="bold" fill="var(--green)">${t('业务流量|Service')}</text>
+ <text x="202" y="300" font-size="13" fill="var(--red)">${m.rate?l.packet:t('待机|Idle')}</text>
+ <text x="534" y="219" font-size="13" fill="var(--red)">${m.passed?m.passed.toLocaleString('en-US')+' '+l.unit:''}</text>`;
 }
 function sequence(rows, step, names, t) {
  const lane = index => 153 + 173 * index;
