@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DDoS Defense Lab · 交互实验室</title>
-<link rel="stylesheet" href="lab.css?v=topology6">
+<link rel="stylesheet" href="lab.css?v=zoom7">
 <script defer src="lessons.js"></script>
 <script defer src="diagram.js?v=topology6"></script>
 <script defer src="lab.js?v=traces3"></script>
+<script defer src="zoom.js?v=zoom7"></script>
 </head>
 <body><div class="viewport-content">
 <header>
@@ -19,13 +20,14 @@
 <div class="osi">OSI LAYER <b id="layer"></b><div id="layers"></div></div>
 <div class="space"></div>
 <a href="dashboard.html" id="dash"></a>
-<button id="lang">EN</button><button id="theme"></button>
+<button id="diagram-only" aria-label="仅图模式 / Diagram only" aria-pressed="false" title="仅图 / Diagram only (D)">▣</button><button id="fullscreen" aria-label="全屏 / Fullscreen" aria-pressed="false" title="全屏 / Fullscreen (F)">⛶</button><button id="lang">EN</button><button id="theme"></button>
 </header>
 <main>
 <nav><h2 id="catalog"></h2><div id="filters"></div><div id="list"></div></nav>
 <section id="stage">
 <div class="toolbar"><div id="views"></div><button id="protect"></button></div>
 <div id="drawing"></div>
+<div class="zoom-controls"><button id="zoom-out" aria-label="缩小 / Zoom out">−</button><output id="zoom-value">100%</output><button id="zoom-in" aria-label="放大 / Zoom in">+</button><button id="zoom-fit" aria-label="适应窗口 / Fit" title="适应窗口 / Fit">↺</button></div>
 <div id="legend"></div>
 <div id="meters"></div>
 </section>
