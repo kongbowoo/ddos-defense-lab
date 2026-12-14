@@ -265,3 +265,18 @@ aside h2{line-height:24px;letter-spacing:.85px}
  #meters{padding-block:7px}
  .dashboard .board{grid-template-columns:minmax(0,1fr) 225px}
 }
+
+@media(min-width:1081px) and (max-width:1649px){
+ .viewport-content>header{height:52px}
+ .viewport-content>header>svg{width:33px;height:36px}
+ body:not(.dashboard):not(.diagram-only) .viewport-content>main{
+   grid-template-rows:minmax(390px,602fr) minmax(165px,228fr)
+ }
+ aside h2,nav h2{padding-block:6px}
+ #detail p{font-size:12px;line-height:16px}
+ #detail input{margin-block:5px}
+ #flow .event{line-height:1.1;padding-block:2px}
+ #flow .toolbar button,#flow select{padding-block:4px}
+ #flow .toolbar h2{line-height:20px}
+ #flow .toolbar{padding-block:3px}
+}

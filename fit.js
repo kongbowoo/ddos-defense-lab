@@ -7,10 +7,14 @@ function fitViewport() {
   const height = window.innerHeight;
   const layoutWidth = Math.max(Math.floor(width / preferredScale), width > 1080 ? 790 : 360);
   viewport.style.width = layoutWidth + 'px';
-  viewport.style.minHeight = height / preferredScale + 'px';
-  const scale = Math.min(preferredScale, width / viewport.scrollWidth, height / viewport.scrollHeight);
+  viewport.style.height = height / preferredScale + 'px';
+  let scale = Math.min(preferredScale, width / viewport.scrollWidth, height / viewport.scrollHeight);
+  if (width > 1080 && scale < preferredScale) {
+    viewport.style.width = Math.ceil(width / scale) + 'px';
+    scale = Math.min(scale, width / viewport.scrollWidth, height / viewport.scrollHeight);
+  }
   viewport.style.setProperty('--viewport-scale', scale);
-  viewport.style.marginLeft = Math.max(0, (width - layoutWidth * scale) / 2) + 'px';
+  viewport.style.marginLeft = Math.max(0, (width - viewport.offsetWidth * scale) / 2) + 'px';
 }
 window.addEventListener('resize', fitViewport);
 new ResizeObserver(fitViewport).observe(viewport);
