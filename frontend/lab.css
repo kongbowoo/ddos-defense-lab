@@ -222,7 +222,7 @@ aside h2{font-size:17px}
  .dashboard .metric{font-size:20px}
 }
 
-:root{--mono:"Noto Sans Mono",ui-monospace,Consolas,"Liberation Mono","Microsoft YaHei",monospace}
+:root{--mono:"Noto Sans Mono",ui-monospace,monospace}
 .brand{font-weight:800;line-height:24px;letter-spacing:1.7px}
 nav h2,aside h2,#flow h2,.dashboard section h2{font-weight:800;line-height:26px;letter-spacing:.06em}
 #detail h1{font-weight:800;line-height:34px;letter-spacing:.06em}
@@ -281,3 +281,6 @@ aside h2{line-height:24px;letter-spacing:.85px}
 }
 
 @media(min-width:1081px) and (max-width:1649px){#list button{padding-block:3px}#list button>div{min-width:0;overflow-wrap:anywhere}}
+
+/* Keep native controls and SVG labels on the same typeface. */
+button,select,option,input,output,svg text{font-family:var(--mono)}
