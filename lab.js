@@ -29,22 +29,22 @@ function render(){
  const l=lessons[lesson], m=sampleLesson(l,step,intensity,enabled);
  document.documentElement.lang=en?'en':'zh-CN';
  const text=(id,label)=>el(id).textContent=t(label);
- text('layer',l.layer===4?'传输层|TRANSPORT':'应用层|APPLICATION');
+ text('layer',({2:'数据链路层|DATA LINK',4:'传输层|TRANSPORT',7:'应用层|APPLICATION'})[l.layer]);
  el('layers').innerHTML=Array.from({length:7},(_,i)=>`<span class="${i+1===l.layer?'active':''}">${i+1}</span>`).join('');
  text('dash','流量仪表盘|Dashboard');
  text('lang','EN|中文');
  text('theme',document.body.classList.contains('dark')?'☀ 浅色|☀ Light':'☾ 深色|☾ Dark');
  const count = String(lessons.length).padStart(2, '0');
  text('catalog',`攻击场景  /  ${count}|ATTACKS  /  ${count}`);
- choices('filters',['全部|All','传输层 L4|L4','应用层 L7|L7'],filter,i=>{
+ choices('filters',['全部|All','L2','L4','L7'],filter,i=>{
    filter=i;
-   if(i&&lessons[lesson].layer!==[0,4,7][i]){
-     lesson=lessons.findIndex(item=>item.layer===[0,4,7][i]);jump(0);
+   if(i&&lessons[lesson].layer!==[0,2,4,7][i]){
+     lesson=lessons.findIndex(item=>item.layer===[0,2,4,7][i]);jump(0);
    }else render();
  });
  el('list').replaceChildren();
  lessons.forEach((item,i)=>{
-   if(filter&&item.layer!==[0,4,7][filter])return;
+   if(filter&&item.layer!==[0,2,4,7][filter])return;
    const btn=document.createElement('button');
    btn.className=i===lesson?'selected':'';
    btn.setAttribute('aria-pressed',i===lesson);
@@ -57,7 +57,7 @@ function render(){
  text('protect',enabled?'● 自动防护 开|● Auto ON':'○ 自动防护 关|○ Auto OFF');
  el('protect').className=enabled?'':'off';
  el('protect').setAttribute('aria-pressed',enabled);
- const names=[t('正常用户|Client'),l.reflect?t('反射端|Reflector'):t('攻击源|Sources'),'Anti-DDoS',t('业务服务器|Origin')];
+ const names=[t('正常用户|Client'),l.reflect?t('反射端|Reflector'):t('攻击源|Sources'),t(l.edge||'Anti-DDoS'),t(l.origin||'业务服务器|Origin')];
  const rows=[
    [0,3,l.normal,'正常基线|Baseline'],
    [1,2,l.packet,'流量上升|Ramp'],

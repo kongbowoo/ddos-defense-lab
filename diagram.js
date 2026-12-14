@@ -63,8 +63,8 @@ function topology(l,m,t,playing,speed) {
  ${m.passed?wire('M436 192 H643',red,m.filtering?1:5):''}
  ${node(82,65,monitor(blue),t('正常用户|Clients'),'192.0.2.10',blue)}
  ${node(82,252,[-26,25,0].map((x,i)=>`<g transform="translate(${x} ${i===2?6:-16}) scale(.62)">${l.reflect?rack(red):monitor(red)}</g>`).join(''),l.reflect?t('反射服务器|Reflectors'):t('攻击流量源|Attack sources'),'198.51.100.0/24',red)}
- ${node(393,160,gateway,'Anti-DDoS',m.filtering?t('清洗中|FILTERING'):t('观察中|OBSERVING'),shield)}
- ${node(676,160,rack(m.load>100?red:blue),t('业务服务器|Origin'),'203.0.113.8',m.load>100?red:blue)}
+ ${node(393,160,gateway,l.edge?t(l.edge):'Anti-DDoS',m.filtering?t('清洗中|FILTERING'):t('观察中|OBSERVING'),shield)}
+ ${node(676,160,rack(m.load>100?red:blue),t(l.origin||'业务服务器|Origin'),'203.0.113.8',m.load>100?red:blue)}
  <text x="534" y="151" font-size="14" font-weight="bold" fill="var(--green)">${t('业务流量|Service')}</text>
  <text x="202" y="300" font-size="13" fill="var(--red)">${m.rate?l.packet:t('待机|Idle')}</text>
  <text x="534" y="219" font-size="13" fill="var(--red)">${m.passed?m.passed.toLocaleString('en-US')+' '+l.unit:''}</text>`;
@@ -109,6 +109,10 @@ function exchanges(l,enabled,t) {
   'NTP Reflection':[normal,flood,[2,3,'NTP reply'],[1,2,t('未知授时源|Unknown peer')]]
  };
  const decision={
+  'ARP Flood':[1,2,t('ARP 端口限速 ×|ARP policing ×')],
+  'DHCP Flood':[1,2,t('DHCP 请求限速 ×|DHCP policing ×')],
+  'HTTPS Flood':[2,1,'HTTP 429 · TLS'],
+  'QUIC Flood':[1,2,t('握手超预算 ×|Handshake budget ×')],
   'TCP Connection Flood':[1,2,t('超出连接配额 ×|Over quota ×')],
   'SYN Flood':[2,1,'SYN/ACK · Cookie'],
   'ACK Flood':[1,2,'ACK × DROP'],
