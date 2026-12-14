@@ -84,7 +84,7 @@ function render(){
    enabled?t(l.action):t('只记录异常，所有流量继续转发。|Observe only. All traffic passes.'),
    t('同等输入下，业务满足率从 |At equal input, service goes from ')+sampleLesson(l,2,intensity,false).served+'% → '+m.served+'%。'.replace('。',en?'.':'。')
  ];
- el('detail').innerHTML=`<h1>${l.name}</h1><small>L${l.layer}${l.ref ? ` · § ${l.ref}` : ""} · ${t(l.target)}</small>
+ el('detail').innerHTML=`<h1>${l.name}</h1><small>L${l.layer}${l.ref ? ` · § ${l.ref}` : ""} · ${t(l.target)}${l.layerNote ? " · " + t(l.layerNote) : ""}</small>
  <p>${t(l.cause)}</p>
  <b class="green">${t('防御原理|DEFENSE')} · ${t(l.method)}</b><p>${t(l.action)}</p>
  <b class="blue">0${step+1} / 06　${t(rows[step][3])}</b><p aria-live="polite">${step===4&&enabled?t('上游过滤 |Upstream filters ')+fmt(m.blocked)+' '+l.unit:explanations[step]}</p>
