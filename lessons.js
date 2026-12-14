@@ -169,6 +169,28 @@ const lessons = [
   "base": 200,
   "pass": 0.16,
   "formula": "以每秒 Initial 处理预算估算需求，正常流量为 200 Initial/s。|Estimate demand against Initial processing capacity with a baseline of 200 Initial/s."
+},
+{
+  "name": "GTP Flood (GTP-U)",
+  "layer": 4,
+  "layerNote": "UDP 承载的用户面隧道|User-plane tunnel over UDP",
+  "packet": "GTP-U · G-PDU",
+  "normal": "Authorized GTP-U tunnel",
+  "edge": "用户面防护网关|User-plane security gateway",
+  "origin": "用户面功能 UPF|UPF",
+  "target": "隧道处理预算|Tunnel processing budget",
+  "method": "对端与隧道校验|Peer and tunnel validation",
+  "cause": "异常 GTP-U 流量占用隧道网关的收包、解析和状态查找预算，正常用户面的吞吐随之下降。|Excess GTP-U consumes ingress, parsing and lookup capacity, reducing legitimate user-plane throughput.",
+  "check": "观察每对端的 GTP-U 速率、未知隧道比例和网关丢包。|Track GTP-U rates per peer, unknown tunnel ratios and gateway drops.",
+  "action": "在用户面边界只允许受信对端，将接收端地址与 TEID 关联到有效会话，再按对端或隧道限速。|At the user-plane boundary, allow trusted peers, bind receiver address and TEID to active session state, then police by peer or tunnel.",
+  "limit": "切换和重选路径时及时更新隧道状态。只有报文可见、缺少可信会话状态时，可先按对端限速并监测异常。|Keep tunnel state current during mobility and path changes. Without trusted session state, start with peer policing and monitor anomalies.",
+  "unit": "pps",
+  "scale": 3000,
+  "capacity": 100000,
+  "cost": 1,
+  "base": 15000,
+  "pass": 0.15,
+  "formula": "用准入后的 GTP-U 包速率加上 15,000 pps 正常基线估算需求。示例过滤率用于教学。|Estimate demand from admitted GTP-U packet rate plus a 15,000 pps baseline. The filtering ratio is illustrative."
 }
 ];
 

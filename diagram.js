@@ -102,6 +102,7 @@ function exchanges(l,enabled,t) {
  const normal=[0,3,l.normal], flood=[1,2,l.packet];
  const common=[normal,flood,[2,3,l.packet],[1,2,t('重复到达|Repeated arrivals')]];
  const trace={
+  'GTP Flood (GTP-U)':[normal,flood,[2,3,'GTP-U · G-PDU'],[3,2,t('对端速率与隧道状态异常|Peer rate and tunnel anomalies')]],
   'TCP Connection Flood':[normal,[1,2,'SYN → SYN/ACK → ACK'],[2,3,'TCP · ESTABLISHED'],[3,2,t('已建立连接占用过高|Established sessions above budget')]],
   'SYN Flood':[[0,3,'SYN → SYN/ACK → ACK'],[1,2,'SYN'],[2,3,'SYN'],[3,1,'SYN/ACK · '+t('未收到 ACK|No final ACK')]],
   'ACK Flood':[normal,flood,[2,3,'ACK'],[1,2,t('无匹配连接|No matching flow')]],
@@ -109,6 +110,7 @@ function exchanges(l,enabled,t) {
   'NTP Reflection':[normal,flood,[2,3,'NTP reply'],[1,2,t('未知授时源|Unknown peer')]]
  };
  const decision={
+  'GTP Flood (GTP-U)':[1,2,t('校验对端与隧道 · 超额过滤|Validate tunnel · police excess')],
   'ARP Flood':[1,2,t('ARP 端口限速 ×|ARP policing ×')],
   'DHCP Flood':[1,2,t('DHCP 请求限速 ×|DHCP policing ×')],
   'HTTPS Flood':[2,1,'HTTP 429 · TLS'],
