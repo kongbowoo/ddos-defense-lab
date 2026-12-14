@@ -180,7 +180,7 @@ html,body{width:100%;height:100%;min-height:0;overflow:clip}
 
 @media(min-width:1081px){
  body:not(.dashboard):not(.diagram-only) .viewport-content>main{
-  grid-template-columns:minmax(0,316fr) minmax(0,717fr) minmax(0,276fr);
+  grid-template-columns:minmax(0,24.1fr) minmax(0,54.8fr) minmax(0,21.1fr);
   grid-template-rows:minmax(510px,602fr) minmax(210px,228fr);
   gap:12px;
  }
@@ -249,7 +249,6 @@ aside h2{line-height:24px;letter-spacing:.85px}
 
 @media(min-width:1081px) and (max-width:1649px){
  body:not(.dashboard):not(.diagram-only) .viewport-content>main{
-  grid-template-columns:minmax(0,22fr) minmax(0,51fr) minmax(0,27fr);
   grid-template-rows:minmax(380px,602fr) minmax(174px,228fr);
   column-gap:8px;row-gap:8px;
  }
