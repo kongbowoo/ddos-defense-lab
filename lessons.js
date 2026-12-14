@@ -11,6 +11,16 @@ const lessons = [
  formula:'未完成 SYN/s × 平均等待 4 秒，另加 100 个正常半连接。|Pending SYN/s × 4 seconds of waiting plus 100 legitimate half-open connections.'
 },
 {
+ name:'TCP Connection Flood', layer:4, packet:'TCP · ESTABLISHED', normal:'SYN → SYN/ACK → ACK',
+ target:'已建立连接容量|Established connection capacity', method:'并发配额与空闲回收|Connection quotas and idle expiry',
+ cause:'会话完成三次握手后，仍会占用套接字、文件描述符和连接跟踪条目。并发需求过高时，合法连接可能被拒绝。|Completed handshakes still consume sockets, file descriptors and tracking entries. Excess concurrency can deny legitimate connections.',
+ check:'握手仍能完成，但已建立连接数、空闲连接占比或套接字占用异常上升|Handshakes still complete while established sessions, idle share or socket usage rise',
+ action:'在接入层限制新建速率和并发数，为正常业务预留连接预算，并按服务回收空闲会话。同步监测代理与源站的占用。|At ingress, cap new connections and concurrent sessions, reserve service capacity and expire idle sessions by service. Monitor both proxy and origin.',
+ limit:'SYN Cookie 保护半连接队列。已通过握手的连接仍需单独治理。共享 NAT 可能集中大量正常连接，长连接业务需要独立超时策略。|SYN cookies protect the half-open queue. Completed sessions require separate limits. Shared NAT can aggregate legitimate clients, and long-lived services need separate timeout policies.',
+ unit:'conn/s', scale:10, capacity:12000, cost:30, base:1500, pass:.20,
+ formula:'并发需求约为准入新建速率 × 平均驻留时间。演示使用 30 秒和 1,500 条正常连接，80% 过滤率为示例参数，空闲回收未单独建模。|Concurrent demand is approximated by admitted connections per second × mean residence time. The model assumes 30 seconds, 1,500 baseline connections and 80% filtering. Idle eviction is not modeled separately.'
+},
+{
  name:'ACK Flood', layer:4, ref:'4.4.2', packet:'TCP ACK · :443', normal:'ACK · ESTABLISHED',
  target:'状态查找|State lookups', method:'会话状态校验|State validation',
  cause:'大量 ACK 找不到对应连接，反复查表与异常处理占用 CPU。|Unmatched ACKs consume CPU on lookups and exception handling.',

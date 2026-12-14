@@ -102,12 +102,14 @@ function exchanges(l,enabled,t) {
  const normal=[0,3,l.normal], flood=[1,2,l.packet];
  const common=[normal,flood,[2,3,l.packet],[1,2,t('重复到达|Repeated arrivals')]];
  const trace={
+  'TCP Connection Flood':[normal,[1,2,'SYN → SYN/ACK → ACK'],[2,3,'TCP · ESTABLISHED'],[3,2,t('已建立连接占用过高|Established sessions above budget')]],
   'SYN Flood':[[0,3,'SYN → SYN/ACK → ACK'],[1,2,'SYN'],[2,3,'SYN'],[3,1,'SYN/ACK · '+t('未收到 ACK|No final ACK')]],
   'ACK Flood':[normal,flood,[2,3,'ACK'],[1,2,t('无匹配连接|No matching flow')]],
   'DNS Reflection':[normal,flood,[2,3,'QR=1'],[1,2,t('未匹配查询|No matching query')]],
   'NTP Reflection':[normal,flood,[2,3,'NTP reply'],[1,2,t('未知授时源|Unknown peer')]]
  };
  const decision={
+  'TCP Connection Flood':[1,2,t('超出连接配额 ×|Over quota ×')],
   'SYN Flood':[2,1,'SYN/ACK · Cookie'],
   'ACK Flood':[1,2,'ACK × DROP'],
   'UDP Flood':[1,2,'UDP × DROP'],

@@ -34,7 +34,8 @@ function render(){
  text('dash','流量仪表盘|Dashboard');
  text('lang','EN|中文');
  text('theme',document.body.classList.contains('dark')?'☀ 浅色|☀ Light':'☾ 深色|☾ Dark');
- text('catalog','攻击场景  /  08|ATTACKS  /  08');
+ const count = String(lessons.length).padStart(2, '0');
+ text('catalog',`攻击场景  /  ${count}|ATTACKS  /  ${count}`);
  choices('filters',['全部|All','传输层 L4|L4','应用层 L7|L7'],filter,i=>{
    filter=i;
    if(i&&lessons[lesson].layer!==[0,4,7][i]){
@@ -83,7 +84,7 @@ function render(){
    enabled?t(l.action):t('只记录异常，所有流量继续转发。|Observe only. All traffic passes.'),
    t('同等输入下，业务满足率从 |At equal input, service goes from ')+sampleLesson(l,2,intensity,false).served+'% → '+m.served+'%。'.replace('。',en?'.':'。')
  ];
- el('detail').innerHTML=`<h1>${l.name}</h1><small>L${l.layer} · § ${l.ref} · ${t(l.target)}</small>
+ el('detail').innerHTML=`<h1>${l.name}</h1><small>L${l.layer}${l.ref ? ` · § ${l.ref}` : ""} · ${t(l.target)}</small>
  <p>${t(l.cause)}</p>
  <b class="green">${t('防御原理|DEFENSE')} · ${t(l.method)}</b><p>${t(l.action)}</p>
  <b class="blue">0${step+1} / 06　${t(rows[step][3])}</b><p aria-live="polite">${step===4&&enabled?t('上游过滤 |Upstream filters ')+fmt(m.blocked)+' '+l.unit:explanations[step]}</p>
@@ -98,7 +99,7 @@ function render(){
  <b>${t('教学模型 · 仅本地计算|Local illustrative model')}</b>
  <p>${t(l.formula)} ${t('容量|Capacity')} = ${fmt(l.capacity)}. ${t('第 5 步起开启防护时，假设过滤率为 |With protection enabled from step 5, assumed filtering is ')}${Math.round(100*(1-l.pass))}%.</p>
  <p>${t('每步是独立稳态估计。按比例分配容量，业务满足率取容量除以需求，上限为 100%。忽略误伤、排队历史和设备开销。检测事件按脚本触发，参数不代表厂商实测。|Independent steady states. Served = capacity / demand, capped at 100%, with proportional sharing. Ignores false positives, queue history and overhead. Detection is scripted. No vendor benchmarks.')}</p>
- <a href="https://www.sanmin.com.tw/product/index/006902208" target="_blank" rel="noopener">《华为Anti-DDoS技术漫谈》§ ${l.ref}</a>
+ ${l.ref ? `<a href="https://www.sanmin.com.tw/product/index/006902208" target="_blank" rel="noopener">《华为Anti-DDoS技术漫谈》§ ${l.ref}</a>` : ""}
  <a href="dashboard.html?v=unified2">${t('流量仪表盘|Dashboard')}</a>`;
  text('timeline','事件回放|EVENTS');
  el('counter').textContent='0'+(step+1)+' / 06';
