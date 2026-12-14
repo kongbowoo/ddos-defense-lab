@@ -279,3 +279,5 @@ aside h2{line-height:24px;letter-spacing:.85px}
  #flow .toolbar h2{line-height:20px}
  #flow .toolbar{padding-block:3px}
 }
+
+@media(min-width:1081px) and (max-width:1649px){#list button{padding-block:3px}#list button>div{min-width:0;overflow-wrap:anywhere}}
