@@ -165,9 +165,6 @@ html,body{width:100%;height:100%;min-height:0;overflow:clip}
 
 #drawing{overflow:clip;touch-action:none}
 #drawing svg{overflow:hidden}
-.zoom-controls{display:flex;align-items:center;justify-content:center;gap:5px;padding:4px}
-.zoom-controls button{min-width:30px;padding:3px 7px}
-#zoom-value{min-width:4ch;text-align:center;font-family:var(--mono)}
 .diagram-only .viewport-content>main{display:flex}
 .diagram-only nav,.diagram-only aside,.diagram-only #flow{display:none}
 .diagram-only #stage{flex:1}
@@ -176,7 +173,6 @@ html,body{width:100%;height:100%;min-height:0;overflow:clip}
 
 
 /* The topology canvas uses gestures. Sequence view retains explicit zoom controls. */
-#stage:not(.sequence-stage) .zoom-controls{display:none}
 
 @media(min-width:1081px){
  body:not(.dashboard):not(.diagram-only) .viewport-content>main{
@@ -293,7 +289,7 @@ button,select,option,input,output,svg text{font-family:var(--mono)}
 body,.brand,h2,b,h1,.dashboard #events li,dialog{font-family:var(--sans)}
 button,select,option,input{font-family:inherit}
 #list button,#detail h1,#detail>small,#detail>b.blue,#detail label b,#layers,.osi,
-#counter,#zoom-value,output,code,pre,svg text,#meters strong,.dashboard .metric,
+#counter,output,code,pre,svg text,#meters strong,.dashboard .metric,
 #flow .event:not(.head)>:is(:first-child,:nth-child(5),:last-child){
  font-family:var(--mono);
 }

@@ -3,7 +3,6 @@ const drawing = document.querySelector('#drawing');
 const stage = document.querySelector('#stage');
 const camera = { x: 0, y: 0, scale: 1 };
 const size = { width: 760, height: 360 };
-const zoomLabel = document.querySelector('#zoom-value');
 
 function updateCamera() {
   const svg = drawing.querySelector('svg');
@@ -13,7 +12,6 @@ function updateCamera() {
   camera.x = Math.max(0, Math.min(size.width - width, camera.x));
   camera.y = Math.max(0, Math.min(size.height - height, camera.y));
   svg.setAttribute('viewBox', [camera.x, camera.y, width, height].join(' '));
-  zoomLabel.textContent = Math.round(camera.scale * 100) + '%';
 }
 
 function zoomBy(factor, point) {
@@ -33,12 +31,6 @@ function localPoint(event) {
   return matrix && new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
 }
 
-document.querySelector('#zoom-in').onclick = () => zoomBy(1.25);
-document.querySelector('#zoom-out').onclick = () => zoomBy(0.8);
-document.querySelector('#zoom-fit').onclick = () => {
-  Object.assign(camera, { x: 0, y: 0, scale: 1 });
-  updateCamera();
-};
 drawing.addEventListener('wheel', event => {
   if (event.ctrlKey || event.metaKey) return;
   event.preventDefault();
