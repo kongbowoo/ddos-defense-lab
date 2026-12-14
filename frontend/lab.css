@@ -284,3 +284,17 @@ aside h2{line-height:24px;letter-spacing:.85px}
 
 /* Keep native controls and SVG labels on the same typeface. */
 button,select,option,input,output,svg text{font-family:var(--mono)}
+
+/* Sans-serif reading text and monospace protocol data. */
+:root{
+ --sans:Inter,system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+ --mono:"JetBrains Mono",ui-monospace,Consolas,"Microsoft YaHei",monospace;
+}
+body,.brand,h2,b,h1,.dashboard #events li,dialog{font-family:var(--sans)}
+button,select,option,input{font-family:inherit}
+#list button,#detail h1,#detail>small,#detail>b.blue,#detail label b,#layers,.osi,
+#counter,#zoom-value,output,code,pre,svg text,#meters strong,.dashboard .metric,
+#flow .event:not(.head)>:is(:first-child,:nth-child(5),:last-child){
+ font-family:var(--mono);
+}
+#list small{font-family:var(--sans)}
