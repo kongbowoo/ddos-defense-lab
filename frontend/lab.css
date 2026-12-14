@@ -246,3 +246,22 @@ aside h2{line-height:24px;letter-spacing:.85px}
  #stage:not(.sequence-stage) #drawing svg>g[transform]>text:first-of-type{font-size:13.85px}
  #stage:not(.sequence-stage) #drawing svg>g[transform]>text:nth-of-type(2){font-size:13.4px}
 }
+
+@media(min-width:1081px) and (max-width:1649px){
+ body:not(.dashboard):not(.diagram-only) .viewport-content>main{
+  grid-template-columns:minmax(0,22fr) minmax(0,51fr) minmax(0,27fr);
+  grid-template-rows:minmax(380px,602fr) minmax(174px,228fr);
+  column-gap:8px;row-gap:8px;
+ }
+ nav{padding:0 6px}
+ #list button{padding:5px 4px}
+ #list small{margin-top:1px}
+ #detail{padding:8px 10px}
+ #detail p{margin:3px 0 6px;line-height:17px}
+ #detail h1{font-size:22px;line-height:27px}
+ #flow .event{font-size:11px;padding-inline:6px}
+ #flow .toolbar{padding-block:5px}
+ #stage .toolbar{padding-block:6px}
+ #meters{padding-block:7px}
+ .dashboard .board{grid-template-columns:minmax(0,1fr) 225px}
+}
