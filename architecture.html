@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DDoS Defense Lab · 部署架构</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&amp;family=JetBrains+Mono:wght@400..800&amp;display=swap">
+<link rel="stylesheet" href="lab.css?v=gesture-only">
+<style>
+#app{transform-origin:0 0;display:flex;flex-direction:column;font-size:15px}
+#app header{height:64px;gap:8px}
+#work{flex:1;min-height:0;display:grid;grid-template-columns:1fr 3fr 1fr;gap:10px;padding:0 10px 10px}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:7px;min-width:0;display:flex;flex-direction:column}
+.cap{padding:11px 14px;border-bottom:1px solid var(--line);font-weight:700;display:flex;justify-content:space-between}
+.pad{padding:12px;display:grid;gap:8px}
+#app button,#app a{font-size:14px}
+#app button.on{background:var(--soft);border-color:var(--blue);color:var(--blue)}
+#modes button,#steps button{text-align:left;padding:10px}
+#steps{gap:4px}
+#steps button{border-color:transparent;padding:7px}
+#steps code{margin-right:10px;color:var(--blue)}
+#map{flex:1;min-height:0;position:relative;background:radial-gradient(var(--grid) 1px,transparent 1px) 0 0/16px 16px}
+#map svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.key,.play{display:flex;justify-content:center;gap:14px;padding:10px;border-bottom:1px solid var(--line);font-size:13px}
+#play{background:var(--blue);color:var(--panel);min-width:94px}
+#app table{border-collapse:collapse;width:100%;text-align:left;font-size:14px}
+#app td,#app th{padding:8px 14px;border-top:1px solid var(--line)}
+#app th, #app small{color:var(--sub);font-size:13px}
+.hit{background:var(--soft);color:var(--blue)}
+#app code{font-family:var(--mono);font-size:14px}
+#info{line-height:1.65;min-height:180px}
+#info b{font-size:18px;color:var(--blue)}
+#packet div{border-bottom:1px solid var(--line);padding-bottom:5px}
+#app select{width:100%;font-size:14px}
+#app button:disabled{opacity:.45;cursor:default}
+</style></head><body><div id="app">
+<header>
+<svg width="44" height="48" viewBox="0 0 44 48" fill="#174ec4" aria-hidden="true">
+<path d="M22 2 41 9V23Q40 36 22 46Q4 36 3 23V9Z"/>
+<path stroke="white" stroke-width="3" fill="none" d="m11 17 11-5 11 5-11 5zM11 23l11 5 11-5M11 29l11 5 11-5"/>
+</svg>
+<div class="brand">DDoS <i>DEFENSE LAB</i><small>DISTRIBUTED DENIAL OF SERVICE</small></div>
+
+<div class="space"></div><a href="./" id="home"></a><a href="dashboard.html" id="board"></a>
+<button id="lang"></button><button id="night" aria-label="Theme">◐</button></header>
+<div id="work">
+<div class="card"><div class="cap" id="title"></div><div id="modes" class="pad"></div>
+<div class="pad"><label for="method" id="label"></label><select id="method"></select></div>
+<div class="cap" id="process"></div><div id="steps" class="pad"></div></div>
+<div class="card"><div class="cap"><span id="scene"></span><code id="count"></code></div>
+<div id="map"></div><div class="key" id="key"></div>
+<div class="play"><button id="prev">◀</button><button id="play"></button><button id="next">▶</button><button id="reset">↺</button></div>
+<div class="cap" id="tableTitle"></div><table id="routes"></table></div>
+<div class="card"><div class="cap" id="phase"></div><div class="pad" id="info" aria-live="polite"></div>
+<div class="cap" id="sample"></div><div class="pad" id="packet"></div>
+<small class="pad" style="margin-top:auto" id="note"></small></div>
+</div></div>
+<script>
+const $=id=>document.getElementById(id)
+let en=location.hash==='#en'
+document.documentElement.lang=en?'en':'zh-CN'
+let mode=0, step=0, option=0, timer
+const t=s=>s.split('|')[+en]||s.split('|')[0]
+const modes=['高防 IP|Protected IP','BGP 动态引流|On-demand BGP','BGP 静态引流|Always-on BGP']
+const flood=['异常流量进入|Traffic surge','红色表示异常流量，绿色业务仍在继续。观察两条路径在哪里分离。|Red traffic rises alongside legitimate requests. Watch where their paths split.']
+const clean=['流量清洗|Filtering','清洗节点丢弃异常请求，符合策略的请求继续传递。下方报文仅跟踪合法样本。|The scrubber drops abnormal requests. The packet panel follows a legitimate sample.']
+const stages=[
+[['接入高防|Onboarding','域名解析到高防 IP，客户端只连接代理入口。源站限制为可信回源地址访问。|DNS points to the proxy. The origin accepts traffic only from trusted proxies.'],
+['建立连接|Connection','客户端连接在高防节点终止。回源使用独立连接，源地址和端口随之改变。|The client connection terminates at the proxy. A separate upstream connection changes the source address and port.'],flood,clean,
+['代理回源|Upstream','四层按端口选择源站，可用 PROXY protocol 传递客户地址。|L4 selects the origin by port. PROXY protocol can carry the client address.'],
+['返回响应|Response','源站响应先到代理，再由代理通过客户端连接返回。|The origin replies to the proxy, which responds on the client connection.']],
+[['正常路径|Direct path','目的地址命中内部 /24 路由，请求经核心路由器直达服务器。|The internal /24 route forwards requests directly via the core.'],flood,
+['检测告警|Detection','边界导出流量统计。检测中心发现目标 IP 超过基线，此时转发路径尚未变化。|The edge exports flow data. The detector flags the IP above baseline. Forwarding is unchanged.'],
+['发布主机路由|Advertise /32','清洗节点向边界发布内部 /32。最长前缀匹配使目标 IP 转向清洗节点，其他地址仍走 /24。|An internal /32 wins by longest prefix. Other addresses still use the /24.'],clean,
+['合法流量回注|Reinjection',''],['撤销引流|Withdrawal','流量持续回落，等待观察期结束再撤销 /32，避免频繁切换。|After a hold-down period below threshold, withdraw the /32 to restore the direct path.']],
+[['常驻主机路由|Persistent /32','静态指持续引流。边界始终保留指定 IP 的 BGP 主机路由，不等待攻击告警。|The edge keeps a BGP host route for this destination even without an alert.'],
+['入口接收|Ingress','入口网卡接收发往 DNS 服务器的请求，其他目的地址仍走聚合路由。|The ingress NIC receives DNS requests. Other destinations use the aggregate route.'],flood,clean,
+['出口回注|Reinjection',''],['响应绕行|Direct return','服务器响应经过核心和边界直接返回。清洗设备看不到响应，不能据此统计 NXDOMAIN 比例。|Replies bypass the scrubber via the core and edge. Request-only visibility cannot measure NXDOMAIN ratios.']]
+]
+function render(){
+ const proxy=mode===0, dyn=mode===1, list=stages[mode], last=step===list.length-1
+ const active=!proxy&&(!dyn||step>=3&&!last), attack=step>=(dyn?1:2)&&step<=(dyn?4:3)
+ const filtering=step===(dyn?4:3), reply=last&&!dyn, returning=step===list.length-2
+ const method=proxy?['L4 · TCP 443','L7 · HTTPS']:['L2 · 二层回注|L2 · Ethernet','GRE · 隧道回注|GRE · Tunnel']
+ const set=(id,s)=>$(id).textContent=t(s)
+ for(const [id,s] of Object.entries({home:'攻防课堂|Explorer',board:'流量仪表盘|Dashboard',title:'部署架构|Deployment',label:proxy?'代理模式|Proxy mode':'回注方式|Reinjection',process:'处理流程|Steps',scene:modes[mode],phase:'处理原理|How it works',sample:'报文样本|Packet sample',tableTitle:proxy?'代理转发表|Proxy mapping':'边界路由表 · 内部网络|Edge routes · internal',note:'本地模拟 · 使用文档示例地址|Local simulation · Example addresses',play:timer?'暂停|Pause':last?'重播|Replay':'播放|Play',lang:'EN|中文',count:(step+1)+' / '+list.length}))set(id,s)
+ $('prev').disabled=!step
+ $('next').disabled=last
+ const buttons=(arr,index)=>arr.map((v,i)=>'<button data-i="'+i+'" aria-pressed="'+(i===index)+'" class="'+(i===index?'on':'')+'">'+v+'</button>').join('')
+ $('modes').innerHTML=buttons(modes.map(t),mode)
+ $('steps').innerHTML=buttons(list.map(([name],i)=>'<code>0'+(i+1)+'</code>'+t(name)),step)
+ $('method').innerHTML=method.map(x=>'<option>'+t(x)+'</option>').join('')
+ $('method').selectedIndex=option
+ let [name,desc]=list[step]
+ if(returning&&!proxy)desc=option?'出口封装 GRE，外层目的为核心隧道端点。核心解封装后使用独立路由表送达源站，避免再次引流。|GRE carries the original packet to the core. After decapsulation a separate routing table avoids a loop.':'出口网卡与核心下一跳在同一二层网络。重写以太网地址，保留原 IP，绕开入口引流路由。|The egress NIC shares a LAN with the core. Rewrite Ethernet addresses and keep both IPs, bypassing the diversion route.'
+ if(returning&&proxy&&option)desc='代理终止 TLS，按域名选择源站并重新加密。代理重写 X-Forwarded-For，源站仅信任来自代理的头部。|Terminate TLS, select by host and re-encrypt. Rewrite X-Forwarded-For and trust it only from the proxy.'
+ $('info').innerHTML='<b>'+t(name)+'</b>'+t(desc)
+
+ const host='192.0.2.100', vip='203.0.113.20', client='198.51.100.10', origin='203.0.113.21'
+ const row=(a,hit=false,tag='td')=>'<tr class="'+(hit?'hit':'')+'">'+a.map(v=>'<'+tag+'>'+t(v)+'</'+tag+'>').join('')+'</tr>'
+ $('routes').innerHTML=proxy?row(['连接|Leg','源|Source','目标|Destination'],false,'th')+row(['客户端|Client',client+':52341',vip+':443'],step<4)+row(['回源|Upstream',origin+':41000',host+':443'],step>=4):
+ row(['前缀|Prefix','下一跳|Next hop','状态|State'],false,'th')+row(['192.0.2.0/24','核心路由器|Core',active?'已安装|Installed':'命中|Selected'],!active)+row([host+'/32','清洗中心|Scrubber',active?'命中|Selected':last?'已撤销|Withdrawn':'未发布|Absent'],active)
+ let src=client,dst=proxy?vip:host,ports='52341 → '+(proxy?'443':'53')
+ if(proxy&&returning){src=origin;dst=host;ports='41000 → 443'}
+ if(reply){src=proxy?vip:host;dst=client;ports=(proxy?'443':'53')+' → 52341'}
+ const fields=[['Protocol',proxy?(option?'HTTPS / TCP':'TCP'):'UDP / DNS'],['Source IP',src],['Destination IP',dst],['Ports',ports]]
+ if(returning&&!proxy)fields.push(...(option?[['Outer source','203.0.113.5'],['Outer destination','203.0.113.6'],['IP protocol','47 · GRE']]:[['Ingress dst MAC','02:00:00:00:00:01'],['Egress dst MAC','02:00:00:00:00:02']]))
+ else fields.push(['Path',reply?'RETURN':proxy?returning?'UPSTREAM':'VIP':active?'SCRUB':'DIRECT'])
+ $('packet').innerHTML=fields.map(([k,v],i)=>'<div><small>'+k+'</small><code style="color:var(--'+(returning&&(proxy?i>0:i>=4)?'blue':'ink')+')">'+v+'</code></div>').join('')
+ draw({proxy,dyn,active,attack,filtering,reply,returning})
+}
+function draw({proxy,dyn,active,attack,filtering,reply,returning}){
+ const colors=['var(--green)','var(--red)','var(--blue)','#9965e5','var(--edge)']
+ $('key').innerHTML=['业务|Normal','异常|Abnormal','清洗后|Clean','控制|Control'].map((s,i)=>'<span style="color:'+colors[i]+'">● '+t(s)+'</span>').join('')
+ let lines='',nodes=''
+ function link(d,c){
+  const color=colors[c]
+  lines+='<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="'+(c===4?2:3)+'" stroke-dasharray="'+(c>=3?'6 5':'none')+'"/>'
+  if(c===4)return
+  for(let j=0;j<(c===1?5:2);j++)lines+='<circle r="5" fill="'+color+'" stroke="var(--panel)"><animateMotion path="'+d+'" begin="-'+j*(c===1?.4:1)+'s" dur="2s" repeatCount="indefinite"/></circle>'
+ }
+ const icons=['M-15 6V-11H15V6ZM0 6V13M-9 13H9','M-15 0H15M9 -6L15 0L9 6M-9 -6L-15 0L-9 6M0 -14V14','M0 -16L14 -10V0Q14 10 0 17Q-14 10 -14 0V-10ZM-7 0L-2 5L7 -5','M-15 -13H15V-2H-15ZM-15 3H15V14H-15ZM-10 -8H-6M-10 8H-6','M-15 3H-9L-4 -10L3 12L8 -2H15','M-10 -10L10 10M10 -10L-10 10']
+ function node(x,y,label,icon,c=2){
+ nodes+='<g transform="translate('+x+' '+y+')"><rect x="-26" y="-26" width="52" height="52" rx="13" fill="var(--panel)" stroke="'+colors[c]+'" stroke-width="2"/><path d="'+icons[icon]+'" stroke="'+colors[c]+'" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.5" fill="none"/><text y="49" font-size="16" font-weight="600" text-anchor="middle" fill="var(--ink)">'+t(label)+'</text></g>'
+ }
+ node(65,104,'客户端|Client',0,0)
+ node(705,104,proxy?'源站|Origin':'DNS',3)
+ if(proxy){
+ node(385,104,'高防 IP|Proxy',2)
+ node(385,270,'DNS 解析|DNS',4,3)
+ link('M65 104L385 104',step===0||reply?4:0)
+ link('M385 104L705 104',step===0||reply?4:2)
+ if(reply){link('M705 104H385',2);link('M385 104H65',0)}
+ link('M65 104V270H385',step===0?3:4)
+ if(attack)link('M65 91H385',1)
+ }else{
+ node(230,104,'边界|Edge',1)
+ node(540,104,'核心|Core',1)
+ node(385,270,'清洗中心|Scrubber',2)
+ link(reply?'M230 104H65':'M65 104H230',0)
+ link(reply?'M540 104H230':'M230 104H540',active&&!reply?4:0)
+ link(reply?'M705 104H540':'M540 104H705',active&&!reply?2:0)
+ link('M230 104V270H385',active&&!reply?0:4)
+ link('M385 270H540V104',active&&!reply?2:4)
+ if(active&&!reply)nodes+='<text x="479" y="256" text-anchor="middle" fill="var(--blue)" font-size="16">'+(option?'GRE':'L2')+'</text>'
+ if(attack)link(active?'M65 91H217V257H385':'M65 91H705',1)
+ if(dyn){
+ node(65,270,'检测中心|Detector',4,3)
+ link('M230 104L65 270',step===2?3:4)
+ if(step===3||step===6)link('M385 270L230 104',3)
+ }
+ }
+ if(filtering){node(705,270,'DROP',5,1);link(proxy?'M385 104L610 270H705':'M385 270L480 192H705V270',1)}
+ $('map').innerHTML='<svg viewBox="0 0 770 350" role="img" aria-label="'+t(modes[mode])+'">'+lines+nodes+'</svg>'
+}
+function stop(){clearInterval(timer);timer=null}
+function go(i){stop();step=i;render()}
+for(const id of ['modes','steps'])$(id).onclick=e=>{
+ const b=e.target.closest('button')
+ if(!b)return
+ if(id==='modes'){mode=+b.dataset.i;option=0;go(0)}else go(+b.dataset.i)
+}
+$('method').onchange=e=>{option=e.target.selectedIndex;go(step)}
+$('play').onclick=()=>{
+ if(timer)return go(step)
+ const end=stages[mode].length-1
+ if(step===end)step=0
+ timer=setInterval(()=>{if(++step===end)stop();render()},4200)
+ render()
+}
+$('prev').onclick=()=>go(step-1)
+$('next').onclick=()=>go(step+1)
+$('reset').onclick=()=>go(0)
+$('lang').onclick=()=>{en=!en;document.documentElement.lang=en?'en':'zh-CN';render()}
+$('night').onclick=()=>document.documentElement.classList.toggle('dark')
+function fit(){
+ const scale=Math.min(1.5,innerWidth/1160,innerHeight/780)
+ Object.assign($('app').style,{width:innerWidth/scale+'px',height:innerHeight/scale+'px',transform:'scale('+scale+')',flex:'none'})
+}
+window.onresize=fit
+fit()
+render()
+</script></body></html>
