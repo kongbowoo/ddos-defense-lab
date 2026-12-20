@@ -55,7 +55,7 @@
 <div class="cap" id="sample"></div><div class="pad" id="packet"></div>
 <small class="pad" style="margin-top:auto" id="note"></small></div>
 </div></div>
-<script>
+<script src="diagram.js?v=gtpu14"></script><script>
 const $=id=>document.getElementById(id)
 let en=location.hash==='#en'
 document.documentElement.lang=en?'en':'zh-CN'
@@ -119,9 +119,12 @@ function draw({proxy,dyn,active,attack,filtering,reply,returning}){
   if(c===4)return
   for(let j=0;j<(c===1?5:2);j++)lines+='<circle r="5" fill="'+color+'" stroke="var(--panel)"><animateMotion path="'+d+'" begin="-'+j*(c===1?.4:1)+'s" dur="2s" repeatCount="indefinite"/></circle>'
  }
- const icons=['M-15 6V-11H15V6ZM0 6V13M-9 13H9','M-15 0H15M9 -6L15 0L9 6M-9 -6L-15 0L-9 6M0 -14V14','M0 -16L14 -10V0Q14 10 0 17Q-14 10 -14 0V-10ZM-7 0L-2 5L7 -5','M-15 -13H15V-2H-15ZM-15 3H15V14H-15ZM-10 -8H-6M-10 8H-6','M-15 3H-9L-4 -10L3 12L8 -2H15','M-10 -10L10 10M10 -10L-10 10']
  function node(x,y,label,icon,c=2){
- nodes+='<g transform="translate('+x+' '+y+')"><rect x="-26" y="-26" width="52" height="52" rx="13" fill="var(--panel)" stroke="'+colors[c]+'" stroke-width="2"/><path d="'+icons[icon]+'" stroke="'+colors[c]+'" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.5" fill="none"/><text y="49" font-size="16" font-weight="600" text-anchor="middle" fill="var(--ink)">'+t(label)+'</text></g>'
+ const color=colors[c]
+ const router='<g stroke="'+color+'" stroke-width="1.8" fill="var(--panel)" stroke-linejoin="round"><path d="M-41 -9 0 -29 41 -9V11L0 31 -41 11Z"/><path d="M-41 -9 0 11 41 -9M0 11V31M-33 2l22 11M-33 8l22 11"/><path fill="'+color+'" opacity=".15" d="M0 11 41 -9V11L0 31Z"/><path fill="none" stroke-width="2.8" d="M-20 -9H20m-6 -5 7 5-7 5M-14 -14l-7 5 7 5M0 -20V2"/></g>'
+ const drop='<circle r="26" stroke="'+color+'" stroke-width="2" fill="var(--panel)"/><path stroke="'+color+'" stroke-width="3" d="M-10 -10L10 10M-10 10L10 -10"/>'
+ const graphic=[monitor(color),router,appliance(color,filtering),rack(color),proxy?rack(color):monitor(color),drop][icon]
+ nodes+='<g transform="translate('+x+' '+y+')"><g transform="scale(.9)">'+graphic+'</g><text y="56" font-size="16" font-weight="600" text-anchor="middle" fill="var(--ink)">'+t(label)+'</text></g>'
  }
  node(65,104,'客户端|Client',0,0)
  node(705,104,proxy?'源站|Origin':'DNS',3)
@@ -180,4 +183,4 @@ function fit(){
 window.onresize=fit
 fit()
 render()
-</script></body></html>
+</script><link rel="stylesheet" href="ui.css?v=phone1"><script defer src="ui.js?v=phone1"></script></body></html>
