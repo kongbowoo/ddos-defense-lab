@@ -232,11 +232,5 @@ $('next').onclick=()=>go(step+1)
 $('reset').onclick=()=>go(0)
 $('lang').onclick=()=>{en=!en;document.documentElement.lang=en?'en':'zh-CN';render()}
 $('night').onclick=()=>document.documentElement.classList.toggle('dark')
-function fit(){
- const scale=Math.min(1.5,innerWidth/1160,innerHeight/780)
- Object.assign($('app').style,{width:innerWidth/scale+'px',height:innerHeight/scale+'px',transform:'scale('+scale+')',flex:'none'})
-}
-window.onresize=fit
-fit()
 render()
-</script><link rel="stylesheet" href="ui.css?v=phone1"><script defer src="ui.js?v=phone1"></script></body></html>
+</script><script defer src="fit.js?v=shared2"></script><link rel="stylesheet" href="ui.css?v=shared2"><script defer src="ui.js?v=shared2"></script></body></html>
