@@ -23,6 +23,13 @@
  const nav=document.createElement('div')
  nav.className='siteNav'
  header.querySelector('.space').after(nav)
+ if(dash){
+  const theme=document.createElement('button')
+  theme.id='theme'
+  theme.onclick=()=>document.body.classList.toggle('dark')
+  header.append(theme)
+ }
+ if(lab)header.insertBefore(q('.osi'),q('#diagram-only'))
  const current=arch?1:dash?2:0
  header.querySelectorAll(':scope > a').forEach(a=>a.hidden=true)
  const tabs=document.createElement('div')
@@ -51,6 +58,7 @@
  function refresh(){
   if(lastLang!==english()){
    lastLang=english()
+   if(dash)q('#lang').textContent=tr('EN|中文')
    nav.innerHTML=pages.map(([k,label,url],i)=>'<a href="'+url+'" title="'+tr(label)+'" aria-label="'+tr(label)+'" '+(current===i?'aria-current="page"':'')+'>'+icon(k)+'<span>'+tr(label)+'</span></a>').join('')
    tabs.innerHTML=items.map(([k,s])=>'<button>'+icon(k)+tr(s)+'</button>').join('')
    Array.from(tabs.children).forEach((b,i)=>b.onclick=()=>select(i))
