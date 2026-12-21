@@ -1,15 +1,127 @@
-const $=id=>document.getElementById(id);
-let en=false,running=false,history=[],last=null,busy=false,events=[];
-const tr=(cn,eng)=>en?eng:cn;
-function labels(){document.querySelectorAll('[data-cn]').forEach(e=>e.textContent=en?e.dataset.en:e.dataset.cn);$('run').textContent=running?tr('停止仿真','Stop simulation'):tr('启动仿真','Start simulation');document.documentElement.lang=en?'en':'zh-CN';renderEvents()}
-function renderEvents(){$('events').replaceChildren(...events.map(e=>{let li=document.createElement('li');li.textContent=e[0]+' '+tr(e[1],e[2]);return li}))}
-function log(c,e){events.unshift([new Date().toLocaleTimeString(),c,e]);events=events.slice(0,20);renderEvents()}
-$('lang').onclick=()=>{en=!en;labels()};
-$('run').onclick=()=>{running=!running;labels();log(running?'启动仿真':'停止仿真',running?'Simulation started':'Simulation stopped')};
-$('rate').oninput=()=>$('rv').value=$('rate').value;
-$('threshold').oninput=()=>$('tv').value=$('threshold').value;
-async function tick(){if(busy)return;busy=true;try{
-const q=new URLSearchParams({intensity:running?$('rate').value:0,threshold:$('threshold').value,enabled:$('enabled').checked,policy:$('policy').value});
+const $=id=>document.getElementById(id)
+const samples=[],events=[]
+let en=false,running=false,last=null,busy=false
+const tr=(cn,eng)=>en?eng:cn
+const fmt=n=>n.toFixed(2), pct=n=>(100*n).toFixed(1)+'%'
+const series=[['ingress','入口','Ingress','blue'],['attack','攻击','Attack','red'],['forwarded','转发','Forward','green']]
+function labels(){
+ document.documentElement.lang=en?'en':'zh-CN'
+ document.title=tr('流量报表','Traffic report')+' · DDoS Defense Lab'
+ document.querySelectorAll('[data-cn]').forEach(e=>e.textContent=en?e.dataset.en:e.dataset.cn)
+ $('run').textContent=running?tr('停止仿真','Stop simulation'):tr('启动仿真','Start simulation')
+ $('legendReport').innerHTML=series.map(([,c,e,k])=>'<span style="color:var(--'+k+')">━ '+tr(c,e)+'</span>').join('')
+ renderEvents()
+ render()
+}
+function renderEvents(){
+ $('events').replaceChildren(...events.map(([time,c,e])=>{
+  const li=document.createElement('li')
+  li.textContent=time+'   '+tr(c,e)
+  return li
+ }))
+}
+function log(c,e){
+ events.unshift([new Date().toLocaleTimeString('en-GB'),c,e])
+ events.length=Math.min(20,events.length)
+ renderEvents()
+}
+function windowRows(){
+ const cutoff=Date.now()-Number($('range').value)*1000
+ return samples.filter(x=>x.time>cutoff)
+}
+let cursor=null
+function inspect(e){
+ const rect=$('chart').getBoundingClientRect()
+ cursor=(e.clientX-rect.left)/rect.width
+ chart(windowRows())
+}
+$('chart').onpointermove=inspect
+$('chart').onpointerdown=inspect
+document.addEventListener('pointerdown',e=>{
+ if(cursor!==null&&!$('chart').contains(e.target)){cursor=null;chart(windowRows())}
+})
+$('chart').onpointerleave=e=>{if(e.pointerType==='mouse'){cursor=null;chart(windowRows())}}
+function chart(rows){
+ if(!rows.length)return
+ const svg=$('chart')
+ if(!svg.clientWidth||!svg.clientHeight)return
+ const w=svg.clientWidth,h=svg.clientHeight,pad=35,right=w-12,base=h-26
+ svg.setAttribute('viewBox','0 0 '+w+' '+h)
+ const max=Math.max(2,Math.ceil(Math.max(...rows.map(x=>x.ingress))/2)*2)
+ const end=rows.at(-1).time,span=Math.max(1000,end-rows[0].time)
+ const X=t=>right-(end-t)/span*(right-pad),Y=v=>base-v/max*(base-20)
+ let html='<defs><linearGradient id="wash" x2="0" y2="1"><stop stop-color="var(--blue)" stop-opacity=".16"/><stop offset="1" stop-color="var(--blue)" stop-opacity=".01"/></linearGradient></defs>'
+ for(let i=0;i<=4;i++){
+  const y=Y(i*max/4)
+  html+='<path d="M'+pad+' '+y+'H'+right+'" stroke="var(--line)"/><text x="'+(pad-7)+'" y="'+(y+4)+'" text-anchor="end">'+i*max/4+'</text>'
+ }
+ for(let i=0;i<=4;i+=span<4000?4:w<500?2:1){
+  const time=end-span*(1-i/4)
+  html+='<text x="'+X(time)+'" y="'+(h-5)+'" text-anchor="'+(i===0?'start':i===4?'end':'middle')+'">'+new Date(time).toLocaleTimeString('en-GB')+'</text>'
+ }
+ const lines=series.map(([key,c,e,k])=>{
+  const points=rows.map(r=>X(r.time).toFixed(1)+','+Y(r[key]).toFixed(1)).join(' ')
+  if(key==='ingress')html+='<polygon fill="url(#wash)" points="'+X(rows[0].time)+','+base+' '+points+' '+right+','+base+'"/>'
+  return '<polyline points="'+points+'" fill="none" stroke="var(--'+k+')" stroke-width="2.4" '+(key==='forwarded'?'stroke-dasharray="6 4"':'')+'/><circle cx="'+right+'" cy="'+Y(rows.at(-1)[key])+'" r="3.5" fill="var(--'+k+')"/>'
+ })
+ let tip=''
+ if(cursor!==null){
+  const dist=r=>Math.abs(X(r.time)-cursor*w)
+  const row=rows.reduce((a,b)=>dist(a)<dist(b)?a:b)
+  const x=X(row.time),tx=x>w/2?x-166:x+6
+  const values=[new Date(row.time).toLocaleTimeString('en-GB')+' · Gbps',...series.map(([key,c,e])=>tr(c,e)+'  '+fmt(row[key]))]
+  tip='<g pointer-events="none"><path stroke="var(--sub)" stroke-dasharray="3 3" d="M'+x+' 12V'+base+'"/><rect x="'+tx+'" y="8" width="160" height="86" fill="var(--panel)" stroke="var(--edge)"/>'+values.map((v,i)=>'<text x="'+(tx+9)+'" y="'+(26+19*i)+'">'+v+'</text>').join('')+'</g>'
+ }
+ svg.innerHTML=html+lines.join('')+tip
+}
+function render(){
+ const rows=windowRows(),x=rows.at(-1)
+ $('csv').disabled=!x
+ $('coverage').textContent=tr('模拟数据 · ','Simulated · ')+rows.length+tr(' 个样本',' samples')
+ if(!x){for(const id of ['metrics','chart','stack','parts','stats'])$(id).replaceChildren();return}
+ const sorted=rows.map(r=>r.ingress).sort((a,b)=>a-b)
+ const mean=k=>rows.reduce((sum,r)=>sum+r[k],0)/rows.length
+ const attack=mean('attack'),blocked=mean('blocked')
+ const cards=[
+ [tr('入口流量','Ingress'),fmt(x.ingress),'Gbps',tr('正常业务 ','Normal ')+fmt(x.normal)+' Gbps','blue'],
+ [tr('攻击流量','Attack'),fmt(x.attack),'Gbps',tr('攻击占比 ','Attack share ')+pct(x.attack/x.ingress),'red'],
+ [tr('转发流量','Forwarded'),fmt(x.forwarded),'Gbps',tr('残余攻击 ','Residual ')+fmt(x.residual)+' Gbps','green'],
+ [tr('业务通过率','Delivery'),pct(x.delivery),'',tr('当前拦截率 ','Mitigation ')+(x.attack?pct(x.blocked/x.attack):'—'),'green']]
+ $('metrics').innerHTML=cards.map(([label,value,unit,sub,color])=>'<section style="--tone:var(--'+color+')"><small>'+label+'</small><div class="metric">'+value+' <span>'+unit+'</span></div><small>'+sub+'</small></section>').join('')
+ const parts=[[tr('正常业务','Normal'),x.normal,'green'],[tr('已拦截','Blocked'),x.blocked,'blue'],[tr('残余攻击','Residual'),x.residual,'red']]
+ $('stack').innerHTML=parts.map(([,v,k])=>'<div style="width:'+v/x.ingress*100+'%;background:var(--'+k+')"></div>').join('')
+ $('parts').innerHTML=parts.map(([name,v,k])=>'<div><span style="color:var(--'+k+')">■</span> '+name+'<code>'+fmt(v)+' Gbps</code><code>'+pct(v/x.ingress)+'</code></div>').join('')
+ const stats=[[tr('入口平均','Mean'),fmt(mean('ingress'))+' Gbps'],[tr('入口峰值','Peak'),fmt(sorted.at(-1))+' Gbps'],['P95',fmt(sorted[Math.ceil(rows.length*.95)-1])+' Gbps'],[tr('攻击拦截率','Mitigation'),attack?pct(blocked/attack):'—']]
+ $('stats').innerHTML=stats.map(([n,v])=>'<div><small>'+n+'</small><code>'+v+'</code></div>').join('')
+ $('status').textContent=x.detected?tr('检测到异常','Anomaly detected'):tr('未超过检测阈值','Below threshold')
+ chart(rows)
+}
+$('lang').onclick=()=>{en=!en;labels()}
+$('run').onclick=()=>{running=!running;labels();log(running?'启动仿真':'停止仿真',running?'Simulation started':'Simulation stopped')}
+$('range').onchange=render
+$('rate').oninput=()=>$('rv').value=$('rate').value
+$('threshold').oninput=()=>$('tv').value=$('threshold').value
+for(const id of ['scenario','policy','enabled','threshold','rate'])$(id).onchange=()=>{
+ const value=id==='enabled'?($(id).checked?'ON':'OFF'):$(id).value
+ log('更新'+({scenario:'场景',policy:'策略',enabled:'防护',threshold:'阈值',rate:'强度'})[id]+' · '+value,'Changed '+id+' · '+value)
+}
+$('csv').onclick=()=>{
+ const rows=windowRows()
+ const fields=['timestamp_utc','scenario','policy','enabled','intensity_Gbps','threshold_Gbps','ingress_Gbps','normal_Gbps','attack_Gbps','blocked_Gbps','residual_Gbps','forwarded_Gbps','delivery_pct','detected']
+ const data=rows.map(r=>[new Date(r.time).toISOString(),r.scenario,r.policy,r.enabled,r.intensity,r.threshold,r.ingress,r.normal,r.attack,r.blocked,r.residual,r.forwarded,r.delivery*100,r.detected])
+ const file=new Blob([[fields,...data].map(row=>row.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(file)
+ link.download='traffic-report-'+Date.now()+'.csv'
+ link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+}
+async function tick(){
+ if(busy)return
+ busy=true
+ try{
+ const scenario=$('scenario').value
+ const q=new URLSearchParams({intensity:running?$('rate').value:0,threshold:$('threshold').value,enabled:$('enabled').checked,policy:$('policy').value});
 const normal = 1.2 + Math.random() * 0.5;
 const attack = Number(q.get('intensity')) * (0.85 + Math.random() * 0.3);
 const detected = attack > Number(q.get('threshold'));
@@ -18,12 +130,14 @@ const ratio = detected && q.get('enabled') === 'true' ? ratios[q.get('policy')] 
 const forwarded = normal + attack * (1 - ratio);
 const x = {attack, detected, ratio, forwarded, ingress: normal + attack,
            delivery: Math.min(1, 5 / forwarded)};
-$('metrics').innerHTML=[[tr('入口流量','Ingress'),x.ingress.toFixed(2)+' Gbps'],[tr('攻击流量','Attack'),x.attack.toFixed(2)+' Gbps'],[tr('拦截率','Mitigation'),(x.ratio*100).toFixed(0)+'%'],[tr('业务通过率','Delivery'),(x.delivery*100).toFixed(1)+'%']].map(([k,v])=>'<section><small>'+k+'</small><div class="metric">'+v+'</div></section>').join('');
-$('status').textContent=x.detected?tr('检测到异常','Anomaly detected'):tr('正常监控','Normal traffic');
-if(last!==x.detected){log(x.detected?'检测到异常':'正常监控',x.detected?'Anomaly detected':'Normal traffic');last=x.detected}
-history.push(x);if(history.length>60)history.shift();
-let svg='';for(let i=0;i<=5;i++){let y=220-i*40;svg+='<path d="M35 '+y+' H790" stroke="var(--line)"/><text x="4" y="'+(y+4)+'" fill="var(--sub)">'+i*5+'</text>'}
-for(const [key,color] of [['ingress','var(--upstream)'],['attack','var(--attack)'],['forwarded','var(--downstream)']]){let pts=history.map((v,i)=>(35+(60-history.length+i)*755/59)+','+(220-v[key]*8)).join(' ');svg+='<polyline fill="none" stroke="'+color+'" stroke-width="2" points="'+pts+'"/>'}
-$('chart').innerHTML=svg;
-}catch(e){$('status').textContent=tr('数据连接失败','Data connection failed')}finally{busy=false}}
-labels();tick();setInterval(tick,1000);
+
+ const blocked=x.attack*x.ratio
+ samples.push({...x,...Object.fromEntries(q),scenario,time:Date.now(),blocked,normal:x.ingress-x.attack,residual:x.attack-blocked})
+ while(samples[0].time<Date.now()-900000)samples.shift()
+ if(last!==x.detected){log(x.detected?'检测到异常':'正常监控',x.detected?'Anomaly detected':'Normal traffic');last=x.detected}
+ render()
+ }catch(error){render();$('status').textContent=tr('采样失败，显示历史数据','Sampling failed · historical data')}
+ finally{busy=false}
+}
+new ResizeObserver(()=>{const rows=windowRows();if(rows.length)chart(rows)}).observe($('chart'))
+labels();tick();setInterval(tick,1000)

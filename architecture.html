@@ -88,7 +88,7 @@ function render(){
  const filtering=step===(dyn?4:3), reply=last&&!dyn, returning=step===list.length-2
  const method=proxy?['L4 · TCP 443','L7 · HTTPS']:['L2 · 二层回注|L2 · Ethernet','GRE · 隧道回注|GRE · Tunnel','PBR · 策略路由|PBR · Policy routing']
  const set=(id,s)=>$(id).textContent=t(s)
- for(const [id,s] of Object.entries({home:'攻防课堂|Explorer',board:'流量仪表盘|Dashboard',title:'部署架构|Deployment',label:proxy?'代理模式|Proxy mode':'回注方式|Reinjection',process:'处理流程|Steps',phase:'处理原理|How it works',sample:'报文样本|Packet sample',tableTitle:proxy?'代理转发表|Proxy mapping':'边界路由表 · 内部网络|Edge routes · internal',note:'本地模拟 · 使用文档示例地址|Local simulation · Example addresses',play:timer?'暂停|Pause':last?'重播|Replay':'播放|Play',lang:'EN|中文',count:(step+1)+' / '+list.length}))set(id,s)
+ for(const [id,s] of Object.entries({home:'攻防课堂|Explorer',board:'流量报表|Traffic report',title:'部署架构|Deployment',label:proxy?'代理模式|Proxy mode':'回注方式|Reinjection',process:'处理流程|Steps',phase:'处理原理|How it works',sample:'报文样本|Packet sample',tableTitle:proxy?'代理转发表|Proxy mapping':'边界路由表 · 内部网络|Edge routes · internal',note:'本地模拟 · 使用文档示例地址|Local simulation · Example addresses',play:timer?'暂停|Pause':last?'重播|Replay':'播放|Play',lang:'EN|中文',count:(step+1)+' / '+list.length}))set(id,s)
  $('prev').disabled=!step
  $('next').disabled=last
  const buttons=(arr,index)=>arr.map((v,i)=>'<button data-i="'+i+'" aria-pressed="'+(i===index)+'" class="'+(i===index?'on':'')+'">'+v+'</button>').join('')
@@ -233,4 +233,4 @@ $('reset').onclick=()=>go(0)
 $('lang').onclick=()=>{en=!en;document.documentElement.lang=en?'en':'zh-CN';render()}
 $('night').onclick=()=>document.documentElement.classList.toggle('dark')
 render()
-</script><script defer src="fit.js?v=shared2"></script><link rel="stylesheet" href="ui.css?v=square3"><script defer src="ui.js?v=shared2"></script></body></html>
+</script><script defer src="fit.js?v=shared2"></script><link rel="stylesheet" href="ui.css?v=square3"><script defer src="ui.js?v=report1"></script></body></html>
