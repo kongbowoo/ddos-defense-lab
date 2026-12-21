@@ -133,47 +133,69 @@ function draw({proxy,dyn,active,attack,filtering,reply,returning}){
   if(c===4)return
   for(let j=0;j<(c===1?5:2);j++)lines+='<circle r="5" fill="'+color+'" stroke="var(--panel)"><animateMotion path="'+d+'" begin="-'+j*(c===1?.4:1)+'s" dur="2s" repeatCount="indefinite"/></circle>'
  }
- function node(x,y,label,icon,c=2){
+ function node(x,y,label,icon,c=2,above=false){
  const color=colors[c]
  const router='<g stroke="'+color+'" stroke-width="1.8" fill="var(--panel)" stroke-linejoin="round"><path d="M-41 -9 0 -29 41 -9V11L0 31 -41 11Z"/><path d="M-41 -9 0 11 41 -9M0 11V31M-33 2l22 11M-33 8l22 11"/><path fill="'+color+'" opacity=".15" d="M0 11 41 -9V11L0 31Z"/><path fill="none" stroke-width="2.8" d="M-20 -9H20m-6 -5 7 5-7 5M-14 -14l-7 5 7 5M0 -20V2"/></g>'
  const drop='<circle r="26" stroke="'+color+'" stroke-width="2" fill="var(--panel)"/><path stroke="'+color+'" stroke-width="3" d="M-10 -10L10 10M-10 10L10 -10"/>'
  const graphic=[monitor(color),router,appliance(color,filtering),rack(color),proxy?rack(color):monitor(color),drop][icon]
- nodes+='<g transform="translate('+x+' '+y+')"><g transform="scale(.9)">'+graphic+'</g><text x="'+(!proxy&&icon===3?-18:0)+'" y="56" font-size="16" font-weight="600" text-anchor="middle" fill="var(--ink)">'+(!proxy&&icon===3&&en?'<tspan x="-18">Protected</tspan><tspan x="-18" dy="1.1em">server</tspan>':t(label))+'</text></g>'
+ nodes+='<g transform="translate('+x+' '+y+')"><g transform="scale(.9)">'+graphic+'</g><text x="0" y="'+(above?-52:58)+'" font-size="16" font-weight="600" text-anchor="middle" fill="var(--ink)">'+(!proxy&&icon===3&&en?'<tspan x="0">Protected</tspan><tspan x="0" dy="1.1em">server</tspan>':t(label))+'</text></g>'
  }
- node(72,104,'正常客户端|Client',0,0)
- node(72,270,'攻击者|Attacker',0,1)
- node(705,104,proxy?'源站|Origin':'受保护服务器|Protected server',3)
+ // End links at equipment ports so traffic never passes through a caption.
+ const clean=active&&!reply
+ const idle=4
+ function tag(x,y,name){
+  nodes+='<text x="'+x+'" y="'+y+'" text-anchor="middle" fill="var(--blue)" font-size="17" font-weight="600">'+name+'</text>'
+ }
  if(proxy){
- node(385,104,'高防 IP|Proxy',2)
- node(530,270,'DNS 解析|DNS',4,3)
- link('M72 104L385 104',step===0||reply?4:0)
- link('M385 104L705 104',step===0||reply?4:2)
- if(reply){link('M705 104H385',2);link('M385 104H72',0)}
- link('M72 104V36H530V270',step===0?3:4)
- link('M72 270H180L385 104',attack?1:4)
+  node(85,115,'正常客户端|Client',0,0)
+  node(85,310,'攻击者|Attacker',0,1)
+  node(385,62,'DNS 解析|DNS',4,3)
+  node(385,219,'高防 IP|Proxy',2)
+  node(685,115,'源站|Origin',3)
+  link('M98 97L202 62H354',step===0?3:idle)
+  link(reply?'M356 209L205 115H106':'M106 115H205L356 209',step===0?idle:0)
+  link(reply?'M654 115H565L414 209':'M414 209L565 115H654',step===0?idle:2)
+  link('M115 310H205L356 226',attack?1:idle)
+  if(filtering){
+   node(685,310,'DROP',5,1)
+   link('M414 226L565 310H662',1)
+  }
  }else{
- node(230,104,'边界|Edge',1)
- node(540,104,'核心|Core',1)
- node(385,270,'清洗中心|Scrubber',2)
- link(reply?'M230 104H72':'M72 104H230',0)
- link(reply?'M540 104H230':'M230 104H540',active&&!reply?4:0)
- link(reply?'M705 104H540':'M540 104H705',active&&!reply?2:0)
- link('M230 104L314 270H385',active&&!reply?0:4)
- if(option===2){
-  link('M385 270V204L230 104',active&&!reply?2:4)
-  if(active&&!reply){link('M230 104V55H540V104',2);nodes+='<path d="M440 48l13 7-13 7zM385 207l-7 13h14z" fill="var(--blue)"/>'}
- }else link('M385 270H540V104',active&&!reply?2:4)
- if(active&&!reply)nodes+='<text x="'+(option===2?385:479)+'" y="'+(option===2?42:256)+'" text-anchor="middle" fill="var(--blue)" font-size="16">'+['L2','GRE','PBR'][option]+'</text>'
- link('M72 270V206L230 104',attack?1:4)
- if(attack)link(active?'M230 104L300 284H385':'M230 91H705',1)
- if(dyn){
- node(211,289,'检测中心|Detector',4,3)
- link('M230 104L185 137V289H211',step===2?3:4)
- if(step===3||step===6)link('M385 270L272 104H230',3)
+  node(85,110,'正常客户端|Client',0,0,true)
+  node(285,110,'边界|Edge',1,2,true)
+  node(485,110,'核心|Core',1,2,true)
+  node(685,110,'受保护服务器|Protected server',3,2,true)
+  node(85,310,'攻击者|Attacker',0,1)
+  node(485,310,'清洗中心|Scrubber',2)
+  link(reply?'M252 110H105':'M105 110H252',0)
+  link('M115 310L261 122',attack?1:idle)
+  if(dyn){
+   node(285,310,'检测中心|Detector',4,3)
+   link('M285 136V282',step===2?3:idle)
+  }
+  // Separate lanes for ingress, BGP updates and policy-based return.
+  link('M299 129L469 299',clean?0:idle)
+  if(attack&&active)link('M290 135L460 305',1)
+  if(dyn&&(step===3||step===6))link('M469 284L307 122',3)
+  if(option===2){
+   if(clean)link('M481 271L319 109',2)
+   if(clean)tag(385,88,'PBR')
+  }else{
+   link('M485 268V135',clean?2:idle)
+   if(clean)tag(523,212,option===1?'GRE':'L2')
+  }
+  link(reply?'M452 104H318':'M318 104H452',clean?(option===2?2:idle):0)
+  link(reply?'M655 104H518':'M518 104H655',clean?2:0)
+  if(attack&&!active){
+   link('M318 116H452',1)
+   link('M518 116H655',1)
+  }
+  if(filtering){
+   node(685,310,'DROP',5,1)
+   link('M520 310H662',1)
+  }
  }
- }
- if(filtering){node(705,270,'DROP',5,1);link(proxy?'M385 104L650 200L705 270':'M385 270L460 312H640L705 270',1)}
- $('map').innerHTML='<svg viewBox="0 0 770 366" role="img" aria-label="'+t(modes[mode])+'">'+lines+nodes+'</svg>'
+ $('map').innerHTML='<svg viewBox="0 0 770 404" role="img" aria-label="'+t(modes[mode])+'">'+lines+nodes+'</svg>'
 }
 function stop(){clearInterval(timer);timer=null}
 function go(i){stop();step=i;render()}
