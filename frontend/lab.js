@@ -86,7 +86,7 @@ function render(){
    [t('剩余异常流量|Residual')+' '+fmt(sampleLesson(l,5,intensity,enabled).passed)+' '+l.unit,'效果验证|Verify']
  ];
  el('drawing').innerHTML=`<svg viewBox="0 0 760 360" role="img" aria-label="${l.name} ${t(rows[step][1])}" text-anchor="middle" fill="var(--ink)" font-size="16">${view?sequence(defenseTrace(l,step,enabled,policy?.[0]),t):topology(l,m,t,!!timer,parseFloat(el('speed').value))}</svg>`;
- el('legend').innerHTML=view?(defended?t(step===4?'拦截样例|Blocked':'放行样例|Allowed'):t(rows[step][1]))+' · '+t('箭头为报文，方框为本地动作，省略透明转发|Packets · local actions in boxes · transparent hops omitted'):
+ el('legend').style.display=view?'none':''; el('legend').innerHTML=view?'':
    ['正常请求|Normal','异常流量|Attack','业务转发|Service'].map((s,i)=>`<span>${dot(['blue','red','green'][i])} ${t(s)}</span>`).join('');
  el('meters').innerHTML=[
    [t('异常输入|Attack')+' · '+l.unit,fmt(m.rate),'red'],

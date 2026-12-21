@@ -211,8 +211,8 @@ function sequence(trace,t){
 // Each example describes one policy, not an appliance default.
 const policyExamples={
  'SYN Flood':[
-  ['probe','基本源认证 · §4.3.1|Source check · §4.3.1','防护设备发出确认号不可接受的 SYN/ACK。若收到与探测匹配的 RST，短时放行后续 SYN。真正的握手由客户端与源站完成。|An unacceptable ACK in SYN/ACK can elicit a matching RST. A later SYN is admitted briefly. The client then handshakes with the origin.','RST 不要求服务器重传。图中后续 SYN 由客户端重试产生。回包只能提供可达性线索，不能证明请求无害。|RST does not request retransmission. The client retries. A matching response is only a reachability signal.'],
-  ['retry','首包丢弃 · §4.3.3|First SYN drop · §4.3.3','先丢弃首个 SYN，收到重传后再进行源认证。没有重传时不发送探测，正常连接可能增加等待时间。|Drop the first SYN. Probe only after a retry. This delays legitimate connections.','重传只是触发验证的条件，仍需校验响应。|A retry triggers verification and does not prove legitimacy.'],
+  ['probe','基本源认证|Source check','防护设备发出确认号不可接受的 SYN/ACK。若收到与探测匹配的 RST，短时放行后续 SYN。真正的握手由客户端与源站完成。|An unacceptable ACK in SYN/ACK can elicit a matching RST. A later SYN is admitted briefly. The client then handshakes with the origin.','RST 不要求服务器重传。图中后续 SYN 由客户端重试产生。回包只能提供可达性线索，不能证明请求无害。|RST does not request retransmission. The client retries. A matching response is only a reachability signal.'],
+  ['retry','首包丢弃|First SYN drop','先丢弃首个 SYN，收到重传后再进行源认证。没有重传时不发送探测，正常连接可能增加等待时间。|Drop the first SYN. Probe only after a retry. This delays legitimate connections.','重传只是触发验证的条件，仍需校验响应。|A retry triggers verification and does not prove legitimacy.'],
   ['cookie','SYN Cookie 代理|SYN cookie proxy','前端代理在 SYN/ACK 中携带 Cookie，验证最终 ACK 后才单独向源站发起握手。|The proxy checks the cookie in the final ACK before starting a separate upstream handshake.','独立的代理示例，不等同于 RST 探测。|A separate proxy example, distinct from RST probing.']
  ],
  'DNS Request Flood':[
@@ -220,11 +220,11 @@ const policyExamples={
   ['zone','按域限速|Zone quota','按域名统计查询速率，只限制超出配额的请求。|Count queries by zone and limit excess traffic.','按域限速不等同于源认证。|A zone quota does not verify source reachability.']
  ],
  'HTTP GET Flood':[
-  ['get','302 重定向 · §3.3.1|302 redirect · §3.3.1','浏览器收到 302 后访问验证地址。代理校验返回的标记，临时授权，再将原资源请求送达源站。|A browser follows a 302 to a verification URL. The proxy validates the token and admits a subsequent request for the original resource.','仅示意浏览器场景。能跟随跳转不代表真人，认证后仍需限流。|Following a redirect does not prove a human is present. Retain quotas.'],
+  ['get','302 重定向|302 redirect','浏览器收到 302 后访问验证地址。代理校验返回的标记，临时授权，再将原资源请求送达源站。|A browser follows a 302 to a verification URL. The proxy validates the token and admits a subsequent request for the original resource.','仅示意浏览器场景。能跟随跳转不代表真人，认证后仍需限流。|Following a redirect does not prove a human is present. Retain quotas.'],
   ['quota','按请求限速|Request quota','超出路由配额时由代理向客户端返回 HTTP 429。|The proxy returns HTTP 429 for excess requests.','需能读取 HTTP。|HTTP visibility required.']
  ],
  'HTTP POST Flood':[
-  ['post','307 与 Cookie · §3.4.1|307 + Cookie · §3.4.1','代理在提交前返回 307 和 Cookie。浏览器保留 POST 方法及请求体，代理验证后只向源站提交一次。|The proxy responds before forwarding. The browser preserves POST and the body. Only the verified request reaches the origin.','限可安全重发请求体的浏览器；跨域或已提交的写请求不能照搬。|Use only with replayable bodies before origin processing, not arbitrary APIs.'],
+  ['post','307 与 Cookie|307 + Cookie','代理在提交前返回 307 和 Cookie。浏览器保留 POST 方法及请求体，代理验证后只向源站提交一次。|The proxy responds before forwarding. The browser preserves POST and the body. Only the verified request reaches the origin.','限可安全重发请求体的浏览器；跨域或已提交的写请求不能照搬。|Use only with replayable bodies before origin processing, not arbitrary APIs.'],
   ['quota','写入配额|Write quota','执行写入前核对身份和配额，超限返回 429。|Check identity and quota before writing. Return 429 on excess.','对已提交操作应使用幂等机制。|Protect committed operations with idempotency.']
  ]
 }
