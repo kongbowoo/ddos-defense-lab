@@ -41,7 +41,12 @@
 #app #lookup{min-height:0;font:600 12px var(--mono);padding:1px 8px}
 #app #lookup[hidden]{display:none}
 #app #note{display:block}
-#app #work #modes button,#app #work #steps button{padding:6px 12px;min-height:30px} @media(max-width:1080px){#app #work #modes{grid-template-columns:1fr 1fr}#app #work #modes button,#app #work #steps button{padding:3px 6px;min-height:27px}} @media(max-width:360px){#app #work #steps button{min-height:25px;padding:2px 4px}#app[data-tab="2"] #work .card:last-child{zoom:.82}#app #work #packet div{padding-bottom:1px}#app #work #note{margin:0!important}#app #work #map{min-height:128px}#app #work .pad{padding:6px;gap:3px}#app #work .cap{padding:6px}#app #work #info{min-height:0}#app #work #modes button{font-size:12px}} </style></head><body><div id="app">
+#app #work #modes button,#app #work #steps button{padding:6px 12px;min-height:30px} @media(max-width:1080px){#app #work #modes{grid-template-columns:1fr 1fr}#app #work #modes button,#app #work #steps button{padding:3px 6px;min-height:27px}} @media(max-width:360px){#app #work #steps button{min-height:25px;padding:2px 4px}#app[data-tab="2"] #work .card:last-child{zoom:.82}#app #work #packet div{padding-bottom:1px}#app #work #note{margin:0!important}#app #work #map{min-height:128px}#app #work .pad{padding:6px;gap:3px}#app #work .cap{padding:6px}#app #work #info{min-height:0}#app #work #modes button{font-size:12px}} #app #work .key{padding:4px;gap:5px;align-items:center}
+#app #key{display:flex;gap:6px;white-space:nowrap;font-size:12px}
+#app #work .key select{flex:1;min-width:0;font-size:13px;padding:3px;min-height:30px}
+#app #work #trigger[hidden]{display:none}
+@media(max-width:1080px){#app #key{display:none}#app #work .key select{font-size:11px;padding:0}#app #work #trigger{flex:1.35}}
+#app #work [hidden]{display:none!important}</style></head><body><div id="app">
 <header>
 <svg width="44" height="48" viewBox="0 0 44 48" fill="#174ec4" aria-hidden="true">
 <path d="M22 2 41 9V23Q40 36 22 46Q4 36 3 23V9Z"/>
@@ -55,8 +60,8 @@
 <div class="card"><div class="cap" id="title"></div><div id="modes" class="pad"></div>
 <div class="pad"><label for="method" id="label"></label><select id="method"></select></div>
 <div class="cap" id="process"></div><div id="steps" class="pad"></div></div>
-<div class="card"><div class="cap"><select id="scene" aria-label="部署架构 / Deployment"></select><select id="routeChoice" aria-label="回注或代理 / Method"></select><code id="count"></code></div>
-<div id="map"></div><div class="key" id="key"></div>
+<div class="card"><div class="cap"><select id="scene" aria-label="部署架构 / Deployment"></select><select id="routeChoice" aria-label="场景选项 / Method"></select><code id="count"></code></div>
+<div id="map"></div><div class="key"><span id="key"></span><select id="trigger" aria-label="引流 / Diversion"></select><select id="plane" aria-label="视图 / View"></select><select id="phasePick" aria-label="阶段 / Phase"></select></div>
 <div class="play"><button id="prev">◀</button><button id="play"></button><button id="next">▶</button><button id="reset">↺</button></div>
 <div class="cap"><span id="tableTitle"></span><button id="lookup" hidden></button></div><table id="routes"></table></div>
 <div class="card"><div class="cap" id="phase"></div><div class="pad" id="info" aria-live="polite"></div>
@@ -69,9 +74,8 @@ let en=location.hash==='#en'
 document.documentElement.lang=en?'en':'zh-CN'
 let showRib=false
 $('lookup').onclick=()=>{showRib=!showRib;go(step)}
-let mode=0, step=0, option=0, timer
+let mode=6, step=0, option=0, timer
 const t=s=>s.split('|')[+en]||s.split('|')[0]
-const modes=['高防 IP|Protected IP','BGP 动态引流|On-demand BGP','BGP 常驻引流|Always-on BGP']
 const flood=['异常流量进入|Traffic surge','红色表示异常流量，绿色业务仍在继续。观察两条路径在哪里分离。|Red traffic rises alongside legitimate requests. Watch where their paths split.']
 const clean=['流量清洗|Filtering','清洗节点丢弃异常请求，符合策略的请求继续传递。下方报文仅跟踪合法样本。|The scrubber drops abnormal requests. The packet panel follows a legitimate sample.']
 // One HTTPS request, two proxy policies. Both examples use TCP port 443.
@@ -101,7 +105,6 @@ const stages=[
 ['入口接收|Ingress','入口网卡接收发往受保护服务器的请求，其他目的地址仍走聚合路由。|The ingress NIC receives requests for the protected server. Other destinations use the aggregate route.'],flood,clean,
 ['出口回注|Reinjection',''],['响应绕行|Direct return','受保护服务器的响应经核心和边界直接返回客户端。清洗设备只看到请求，无法单独确认响应是否送达。|Replies from the protected server bypass the scrubber via the core and edge. The scrubber alone cannot confirm delivery.']]
 ]
-modes.push('边缘防护|Edge protection','近源清洗|Near-source filtering','Anycast 清洗|Anycast scrubbing')
 const variants=[['缓存命中|Cache hit','缓存未命中|Cache miss'],['丢弃|Discard','限速|Rate limit'],['GRE','IPsec']]
 function distributed(){
  const tunnel=variants[2][option]
@@ -120,7 +123,7 @@ function distributed(){
  option?['近源限速|Police traffic','在接入侧限制匹配流量，限额内的流量仍可进入骨干。|Access policing allows matching traffic within the rate budget.']:['近源丢弃|Discard at access','匹配流量在进入骨干前被丢弃。其他业务沿正常路径转发。|Matching traffic stops before transit. Other packets follow normal routes.'],
  ['撤销规则|Withdraw rule','流量恢复并经过观察期后撤销规则。近源过滤需要上游配合。|Withdraw after a quiet period. This requires provider cooperation.']]
  stages[5]=[
- ['多点宣告|Advertisements','两个站点通过 BGP 宣告同一受保护前缀。|Two sites advertise the same protected prefix via BGP.'],
+ ['多点宣告|Advertisements','三个站点通过 BGP 宣告同一受保护前缀。|Two sites advertise the same protected prefix via BGP.'],
  ['路由选点|Route selection','各网络独立选路。路径受路由策略影响，不保证地理最近或均分流量。|Routing policy selects a site. Geographic proximity and equal load are not guaranteed.'],
  ['分布式接入|Distributed ingress','示例中用户经 A 接入，异常流量经 B 接入。两类流量也可能到达同一站点。|Here users reach A and bots reach B. Both can also reach one site.'],
  ['站点清洗|Site filtering','两站均执行过滤。Anycast 负责引流，报文是否丢弃由清洗策略决定。|Both sites filter packets. Anycast steers traffic while local policy decides what to drop.'],
@@ -130,36 +133,139 @@ function distributed(){
 function details(row,set){
  const edge=mode===3, near=mode===4, tunnel=variants[2][option]
  const action=variants[mode-3][option]
- set('label',edge?'缓存状态|Cache status':near?'过滤动作|Action':'回注隧道|Tunnel')
+ set('label',edge?'缓存状态|Cache status':near?'近源策略|Action':'回注隧道|Tunnel')
  $('lookup').hidden=true
  set('tableTitle',edge?'资源访问|Asset delivery':near?'接入侧策略|Access policy':'BGP · 受保护前缀|BGP · Protected prefix')
  const data=edge?[['请求|Request','边缘|Edge','回源|Origin fetch'],['GET /logo.svg',step<4?'—':action,step<4?'—':option?'HTTPS':'无|None'],['异常请求|Abnormal',step>=3?'阻断|Block':'—','—']]:
- near?[['接入|Access','策略|Policy','动作|Action'],['A','默认|Default','转发|Forward'],['B','FlowSpec',step===4?action:step===3?'验证中|Validating':'未启用|Inactive']]:
- [['前缀|Prefix','站点|Site','交付|Delivery'],['192.0.2.0/24','PoP A',tunnel],['192.0.2.0/24','PoP B',tunnel]]
+ near?[['接入|Access','策略|Policy','动作|Action'],['A','默认|Default','转发|Forward'],['B',nearName(),step===4?(option===1?"LIMIT":option===3?"SCRUB":"DROP"):step===3?'验证中|Validating':'未启用|Inactive']]:
+ [['前缀|Prefix','站点|Site','交付|Delivery'],['192.0.2.0/24','PoP A',tunnel],['192.0.2.0/24',step>=4?'PoP C':'PoP B + C',tunnel]]
  $('routes').innerHTML=data.map((r,i)=>row(r,i===(near||edge&&step===3?2:1),i?'td':'th')).join('')
  set('sample',edge?'资源样本|Asset sample':near?'接入侧观察|Access view':'内层报文|Inner packet')
  const fields=edge?[['Host','shop.example'],['Path','/logo.svg'],['Cache',step<4?'—':option?'MISS':'HIT'],['Origin TLS',option&&step>=4?'TLS 1.3':'—']]:
- near?[['Destination','192.0.2.100'],['Control','BGP FlowSpec'],['Enforcement','Access B'],['Action',step===4?action:'—']]:
- [['Source',step===5?'192.0.2.100':'198.51.100.7'],['Destination',step===5?'198.51.100.7':'192.0.2.100'],['Path',step===5?'Direct':step===4?tunnel:step?'PoP A':'—']]
+ near?[['Destination','192.0.2.100'],['Control',nearName()],['Enforcement','Access B'],['Action',step===4?(option===1?"LIMIT":option===3?"SCRUB":"DROP"):'—']]:
+ [['Source',step===6?'192.0.2.100':'198.51.100.7'],['Destination',step===6?'198.51.100.7':'192.0.2.100'],['Path',step===6?'Direct':step===5?tunnel:step?'PoP A':'—']]
  $('packet').innerHTML=fields.map(([k,v])=>'<div><small>'+k+'</small><code>'+t(v)+'</code></div>').join('')
- const ref=edge?['Cloudflare · DDoS','developers.cloudflare.com/ddos-protection/about/']:near?['RFC 8955','www.rfc-editor.org/rfc/rfc8955.html']:['Cloudflare · Magic Transit','developers.cloudflare.com/magic-transit/about/']
+ const ref=edge?['Cloudflare · DDoS','developers.cloudflare.com/ddos-protection/about/']:near&&option>1?['RFC 7999','www.rfc-editor.org/rfc/rfc7999.html']:near?['RFC 8955','www.rfc-editor.org/rfc/rfc8955.html']:['Cloudflare · Magic Transit','developers.cloudflare.com/magic-transit/about/']
+ if(near&&(option===2||option===3))return set('note','接入网内策略示例|Access network example')
  $('note').innerHTML='<a target="_blank" rel="noopener" href="https://'+ref[1]+'">'+ref[0]+' ↗</a>'
 }
 
+const families=['串联防护|Inline protection','旁路清洗|Traffic diversion','高防代理|DDoS proxy','边缘防护|Edge protection','分布式清洗|Distributed scrubbing','近源防护|Near-source defense']
+const ids=[6,1,0,3,5,4]
+const steering=['BGP 按需|BGP on demand','BGP 常驻|Always-on BGP','静态路由|Static route','PBR 引流|Ingress PBR']
+const original=stages[2][0]
+let family=0, trigger=0, view=0
+const inline=['二层透明桥接|L2 bridge','三层路由|L3 routing','硬件旁通|Hardware bypass']
+const back=['L2 · 二层回注|L2 · Ethernet','GRE · 隧道回注|GRE · Tunnel','PBR · 策略路由|PBR · Policy routing','VRF · 独立回注表|VRF · Clean table']
+const planes=['分步演示|Walkthrough','请求路径|Request','响应路径|Response','控制平面|Control plane']
+const phases=['正常|Normal','攻击|Attack','防护|Mitigation','恢复|Recovery']
+function prepare(){
+ stages[2][0]=trigger===2?['静态路由|Static route','边界本地配置主机路由，下一跳指向清洗设备。需跟踪下一跳可达性。|A local host route selects the scrubber. Monitor next-hop reachability.']:trigger===3?['入口策略|Ingress policy','公网口按目的地址匹配策略并指定清洗下一跳。回注流量从独立接口进入，避免重复引流。|An ingress policy redirects matching traffic. A separate return interface avoids loops.']:original
+ stages[6]=[
+ [option===1?'三层转发|IP routing':'透明转发|Bridging',option===1?'设备作为下一跳，按路由表转发并递减 IPv4 TTL。|The routed hop decrements IPv4 TTL and rewrites link headers.':'设备桥接两侧端口，按 MAC 转发。透明桥接不递减 IP TTL。|Bridge ports forward by MAC without decrementing IP TTL.'],
+ ['双向观察|Both directions','本例请求与响应均经过防护设备，可关联连接状态。|Both paths traverse the device for state tracking.'],
+ ['入口拥塞|Saturated uplink','入口链路容量为 10 Gbit/s，收到 12 Gbit/s 的流量需求。上游已可能丢包。|Offered load reaches 12 Gbit/s on a 10 Gbit/s uplink. Loss can occur upstream.'],
+ ['在线过滤|Inline filtering','设备丢弃异常流量，减少下游负载。已拥塞的上游链路还需要上游协防。|Filtering protects downstream capacity. Upstream congestion still needs upstream help.'],
+ option===2?['故障旁通|Fail open','假设设备支持硬件旁通。断电后两端直通，业务可继续，但本机过滤失效。|A fail-open relay bridges the ports on power loss. Traffic passes without inspection.']:['正常放行|Clean delivery','合规报文继续传给服务器，目的 IP 保持不变。|Accepted traffic reaches the server with its destination IP intact.'],
+ ['恢复转发|Restored path','流量恢复，设备健康检查通过，响应经在线设备返回。|After recovery and health checks the response traverses the device.']]
+}
+const control=[
+ ['策略管理|Policy manager','串联设备|Inline device','下发过滤策略，检查设备健康与旁通状态。|Install filters and monitor health and bypass status.'],
+ [trigger<2?'清洗中心|Scrubber':'运维配置|Configuration','边界路由器|Edge router',trigger<2?'清洗中心通过内部 BGP 发布主机路由，边界完成选路后更新转发表。|Internal BGP advertises a host route. The edge selects a path and updates its FIB.':'在入口配置引流规则并检查下一跳。|Configure diversion at ingress and check next-hop reachability.'],
+ ['管理平台|Controller','高防代理|Proxy','配置监听地址、端口与回源池。|Configure listeners and origin pools.'],
+ ['管理平台|Controller','边缘节点|Edge','同步证书、缓存策略与防护规则。|Distribute certificates, cache policies and filters.'],
+ ['多地站点|PoPs','上游网络|Transit','站点发布相同前缀，各网络独立选路。|Sites advertise one prefix. Each network picks its path.'],
+ ['策略控制器|Controller','接入路由器|Access router','校验规则来源与授权范围，再下发至转发芯片。|Validate authority and scope before programming forwarding hardware.']]
+function inspect(row,set){
+ const cp=view===3,rev=view===2
+ const path=[['串联设备|Inline'],['边界|Edge',...(rev?[]:['清洗中心|Scrubber']),'核心|Core'],['高防代理|Proxy'],['边缘节点|Edge'],rev?['客户网关|Gateway']:['PoP A','客户网关|Gateway'],['接入 A|Access A','骨干|Backbone']][family]
+ const hit=mode===3&&!option
+ const nodes=['客户端|Client',...path,...(hit?[]:['源站|Origin'])]
+ if(rev)nodes.reverse()
+ const [from,to,note]=family===1&&trigger>=2?['管理平台|Manager','边界路由器|Edge','']:control[family]
+ const label=[inline[option],steering[trigger],['TCP','HTTPS','UDP'][option],hit?'HIT':'MISS',variants[2][option],nearName()][family]
+ const explain=['双向经过设备，便于关联会话。|Both directions traverse the appliance.',rev?'响应经核心和边界直返，绕过清洗中心。|Replies bypass the scrubber.':'引流后经独立路径回注，避免再次引流。|Clean traffic uses a separate path to avoid loops.',option===2?'基于临时映射转发数据报。|Relay datagrams via temporary mappings.':option?'两段 TLS 分别终止，代理可读取 HTTP。|The proxy terminates two TLS sessions.':'代理分别建立 TCP 连接，透传 TLS 字节流。|Separate TCP connections relay encrypted bytes.',hit?'缓存命中时由边缘直接响应。|A cache hit needs no origin.':'缓存未命中需要独立回源。|A miss requires an origin fetch.',rev?'仅入站清洗，响应直接返回。|Ingress-only protection allows direct return.':'清洗后经隧道交付到客户网关。|A tunnel delivers accepted traffic to the gateway.','跟踪未命中过滤规则的正常业务。|Follow a permitted flow outside the filter.'][family]
+ const route=cp?[from,to]:nodes
+ const info=cp?(family===1&&trigger>=2?'本地配置入口策略或静态路由，不发布 BGP 主机路由。|Local configuration, no BGP announcement.':note):explain
+ set('sample',cp?'控制信息|Control information':'数据平面|Data plane')
+ set('tableTitle',planes[view])
+ $('lookup').hidden=true
+ $('info').innerHTML='<b>'+t(families[family])+'</b>'+t(info)
+ $('routes').innerHTML=row(['起点|From','终点|To','模式|Mode'],false,'th')+row([route[0],route.at(-1),label],true)
+ $('packet').innerHTML=[['From',route[0]],['To',route.at(-1)],['Mode',label]].map(([k,v])=>'<div><small>'+k+'</small><code>'+t(v)+'</code></div>').join('')
+ set('note',cp?'紫色虚线表示控制信息|Purple dashes show control messages.':'防护生效时的正常业务|Allowed traffic during mitigation.')
+ return route
+}
+
+variants[1]=['FlowSpec · 丢弃|FlowSpec · Drop','FlowSpec · 限速|FlowSpec · Limit','ACL · 丢弃|ACL · Drop','近源清洗|Local scrub','RTBH · 黑洞|RTBH']
+proxySteps.push([
+ ['UDP 接入|UDP listener','客户端向高防 VIP 的 UDP 端口发送数据报。|A datagram targets the protected UDP port.'],
+ ['创建映射|Create mapping','代理按五元组维护临时映射。UDP 没有 TCP 三次握手。|Track a temporary five-tuple mapping without a TCP handshake.'],
+ ['报文速率升高|Packet surge','观察每秒报文数和映射数量。|Monitor packets per second and active mappings.'],
+ ['入口限速|Rate limit','超额数据报在代理丢弃，不转发给源站。|Drop excess datagrams at the proxy.'],
+ ['转发数据报|Forward datagram','代理使用独立的源端口转发到后端。|The proxy forwards from a separate source port.'],
+ ['反向映射|Reverse mapping','代理按映射返回响应，空闲后释放记录。|Relay the reply using the mapping and expire idle state.']])
+function nearName(){return ['FlowSpec','FlowSpec','ACL','Local','RTBH'][option]}
+function extended(){
+ const black=option===4
+ if(mode===4&&option>1){
+  const local=option===3
+  stages[4][3]=[local?'接入侧引流|Local diversion':black?'发布黑洞路由|Blackhole route':'应用 ACL|Install ACL',local?'在来源接入网内引流到本地清洗设备。|Divert traffic inside the source access network.':black?'在授权范围内将目标主机路由指向丢弃下一跳。|Install an authorized discard route for the target.':'在接入侧部署匹配规则，检查生效范围。|Apply the access list and verify its scope.']
+  stages[4][4]=[variants[1][option],local?'本地设备丢弃异常报文，合规流量再进入骨干。|A local scrubber forwards only accepted packets to transit.':black?'本例在接入 B 对目标地址实施黑洞。该入口访问目标的正常流量也会丢失。|Access B drops all traffic to the target, including legitimate packets.':'命中的报文在接入 B 被丢弃。|Access B drops matching packets.']
+ }
+ if(mode===5){
+  stages[5][0][1]='三个站点同时发布同一前缀。各上游网络独立选择路径。|Three sites advertise one prefix. Upstream networks independently select routes.'
+  stages[5][3][1]='各站点独立清洗。B 的负载持续升高，控制器检查 C 的剩余容量。|Sites filter locally. As B heats up, the controller checks capacity at C.'
+  stages[5].splice(4,0,['撤告与迁移|Route withdrawal','示例中 B 撤告后，上游收敛改选 C。切换可能中断有状态会话，Anycast 不保证均衡。|After B withdraws, this network converges on C. Stateful flows may break and load can be uneven.'])
+ }
+}
+function multi(node,link,tag){
+ const retiring=step>=4,returning=step===6
+ node(78,102,'用户|User',0,0,true)
+ node(78,295,'僵尸网络|Botnet',0,1)
+ node(310,102,'PoP A',2,2,true)
+ node(310,214,retiring?'B · 撤告|B · Offline':'PoP B',2,retiring?4:2)
+ node(310,340,'PoP C',2)
+ node(519,102,'客户网关|Gateway',1,2,true)
+ node(687,102,'服务器|Server',3,2,true)
+ link('M110 102H277',step&&!returning?0:4)
+ link('M112 287L276 214',step===2||step===3?1:4)
+ link('M112 303L276 340',step===4?1:4)
+ link('M343 102H486',step===5?2:4)
+ link('M552 102H654',step===5?2:4)
+ if(!retiring)link('M343 214L488 120',4)
+ link('M343 340H519V136',4)
+ if(returning)link('M687 72V12H78V72',0)
+ if(step===3||step===4)tag(192,step===3?222:365,'DROP')
+ tag(412,89,variants[2][option])
+ tag(641,300,'192.0.2.0/24')
+ tag(641,332,retiring?'BGP · A + C':'BGP · A + B + C')
+}
+
 function render(){
- if(mode>=3)distributed()
+ prepare()
+ const branch=family===1
+ $('trigger').hidden=!branch
+ $('play').disabled=!!view
+ $('count').hidden=!!view
+ $('phasePick').hidden=!!view
+ $("steps").hidden=false
+ $("process").hidden=false
+
+ if(mode>=3&&mode<6){distributed();extended()}
  const proxy=mode===0, dyn=mode===1, list=proxy?proxySteps[option]:stages[mode], last=step===list.length-1
  const active=!proxy&&(!dyn||step>=3&&!last), attack=step>=(dyn?1:2)&&step<=(dyn?4:3)
  const filtering=step===(dyn?4:3), reply=last&&!dyn, returning=step===list.length-2
- const method=mode>=3?variants[mode-3]:proxy?['L4 · TCP 全代理|L4 · TCP proxy','L7 · HTTPS']:['L2 · 二层回注|L2 · Ethernet','GRE · 隧道回注|GRE · Tunnel','PBR · 策略路由|PBR · Policy routing']
+ const method=mode===6?inline:branch?back:mode>=3?variants[mode-3]:proxy?['L4 · TCP 全代理|L4 · TCP proxy','L7 · HTTPS','L4 · UDP']:['L2 · 二层回注|L2 · Ethernet','GRE · 隧道回注|GRE · Tunnel','PBR · 策略路由|PBR · Policy routing']
  const set=(id,s)=>$(id).textContent=t(s)
  for(const [id,s] of Object.entries({home:'攻防课堂|Explorer',board:'流量报表|Traffic report',title:'部署架构|Deployment',label:proxy?'代理模式|Proxy mode':'回注方式|Reinjection',process:'处理流程|Steps',phase:'处理原理|How it works',sample:'报文样本|Packet sample',tableTitle:proxy?'代理转发表|Proxy mapping':'入口 FIB · 最长前缀|Ingress FIB · longest match',note:'本地模拟 · 使用文档示例地址|Local simulation · Example addresses',play:timer?'暂停|Pause':last?'重播|Replay':'播放|Play',lang:'EN|中文',count:(step+1)+' / '+list.length}))set(id,s)
- $('prev').disabled=!step
- $('next').disabled=last
+ if(mode===6)set('label','串联模式|Inline mode')
+ $('prev').disabled=view||!step
+ $('next').disabled=view||last
  const buttons=(arr,index)=>arr.map((v,i)=>'<button data-i="'+i+'" aria-pressed="'+(i===index)+'" class="'+(i===index?'on':'')+'">'+v+'</button>').join('')
- $('modes').innerHTML=buttons(modes.map(t),mode)
+ $('modes').innerHTML=buttons(families.map(t),family)
  $('steps').innerHTML=buttons(list.map(([name],i)=>'<code>0'+(i+1)+'</code>'+t(name)),step)
- for(const [id,items,value] of [['scene',modes,mode],['routeChoice',method,option],['method',method,option]]){
+ for(const [id,items,value] of [['scene',families,family],['trigger',steering,trigger],['plane',planes,view],['phasePick',phases,step===list.length-1?3:step>=(dyn?4:mode===4?4:3)?2:step>=(dyn?1:2)?1:0],['routeChoice',method,option],['method',method,option]]){
   const select=$(id)
   const labels=items.map(t)
   if(select.length!==labels.length||labels.some((v,i)=>select.options[i].text!==v))
@@ -169,10 +275,34 @@ function render(){
  let [name,desc]=list[step]
  if(returning&&!proxy&&mode<3)desc=option===2?'清洗后的报文从专用接口进入边界路由器。先匹配回注口和目的 IP，将下一跳指定为核心。若策略失效且回退到引流 /32，可能形成环路。|Clean packets return to a dedicated edge interface. PBR sends matching traffic to the core. Falling back to the diversion /32 can loop.':option?'GRE 外层发往核心端点。预留封装 MTU，核心解封装后查独立路由表，绕开引流 /32。|Allow MTU headroom for GRE. The core decapsulates and uses a separate table without the diversion route.':'出口与核心位于回注 VLAN 20。重写 MAC，保留原 IP 地址。核心回注表不含引流 /32，防止回环。|VLAN 20 leads to the core. Rewrite MACs, retain IPs and use a core table without the diversion /32.'
  $('note').innerHTML=t('参考 RFC |RFC ')+(proxy?['9293','8446','6585']:['4271','1812','2784']).map(n=>'<a style="border:0;padding:0;font-size:12px" target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc'+n+'.html">'+n+'</a>').join(' / ')
+ if(branch&&option===3&&returning)desc='清洗出口接入独立 VRF，查表时仅匹配客户前缀。回注表不导入引流路由。|The return interface uses a separate VRF with the customer route and no diversion route.'
+ if(branch&&trigger===3&&step===1)desc='仅公网入口匹配目标 IP，其他报文按常规路由转发。|Only matching packets at the WAN interface are redirected.'
  $('info').innerHTML='<b>'+t(name)+'</b>'+t(desc)
 
  const host=proxy&&option?'192.0.2.101':'192.0.2.100', vip='203.0.113.20', client='198.51.100.10', origin='203.0.113.21'
  const row=(a,hit=false,tag='td')=>'<tr class="'+(hit?'hit':'')+'">'+a.map(v=>'<'+tag+'>'+t(v)+'</'+tag+'>').join('')+'</tr>'
+ if(view){
+  const route=inspect(row,set)
+  draw({proxy,dyn,route})
+  return
+ }
+ if(proxy&&option===2){
+  $('lookup').hidden=true
+  set('note','UDP 映射示例 · RFC 768|UDP example · RFC 768')
+  set('tableTitle','UDP 转发表|UDP mapping')
+  $('routes').innerHTML=row(['VIP','UDP','后端|Backend'],false,'th')+row([vip,'9000','192.0.2.100:9000'],true)
+  $('packet').innerHTML=[['UDP',reply?'9000 → 52341':returning?'41000 → 9000':'52341 → 9000'],['From',reply?vip:returning?origin:client],['To',reply?client:returning?'192.0.2.100':vip]].map(([k,v])=>'<div><small>'+k+'</small><code>'+v+'</code></div>').join('')
+  draw({proxy,attack,filtering,reply});return
+ }
+ if(mode===6){
+  const bypass=option===2&&step===4
+  $('lookup').hidden=true
+  set('note','示例假设回程经过同一设备。|Symmetric routing assumed.')
+  set('tableTitle','在线设备 · 转发行为|Inline forwarding')
+  $('routes').innerHTML=row(['模式|Mode','TTL','过滤|Filter'],false,'th')+row([bypass?'Bypass':option===1?'L3':'L2',option===1?'64 → 63':'64 → 64',bypass?'停用|Off':'在线|On'],true)
+  $('packet').innerHTML=[['Source',reply?host:client],['Destination',reply?client:host],['State',bypass?'Fail-open':'Online'],['Uplink','10 Gbit/s']].map(([k,v])=>'<div><small>'+k+'</small><code>'+v+'</code></div>').join('')
+  draw({proxy,dyn,attack,filtering,reply,bypass});return
+ }
  if(mode>=3){details(row,set);draw({proxy,dyn,active,attack,filtering:mode===4?step===4:filtering,reply,returning});return}
  if(proxy){
   set('tableTitle',option?'HTTPS · 按域名和路径选源|HTTPS · Host and path routing':'TCP · 按端口转发|TCP · Port mapping')
@@ -190,6 +320,12 @@ function render(){
    $('routes').innerHTML=row(['前缀|Prefix','来源|Source','下一跳|Next hop'],false,'th')+row(['192.0.2.0/24','IGP','核心|Core'])+row([host+'/32','BGP',active?'清洗中心|Scrubber':last?'已撤销|Withdrawn':'未发布|Absent'],active)
   }
  }else $('lookup').hidden=true
+ if(mode===2&&trigger===2&&showRib)$('routes').innerHTML=$('routes').innerHTML.replace('BGP','Static')
+ if(mode===2&&trigger===3){
+  $('lookup').hidden=true
+  set('tableTitle','公网入口 · 策略匹配|Ingress policy')
+  $('routes').innerHTML=row(['入口|Ingress','匹配|Match','下一跳|Next hop'],false,'th')+row(['WAN',host,'清洗中心|Scrubber'],true)+row(['WAN','其他|Other','FIB'])
+ }
  let src=client,dst=proxy?vip:host,ports='52341 → 443'
  if(proxy&&returning){src=origin;dst=host;ports='41000 → 443'}
  if(reply){src=proxy?vip:host;dst=client;ports='443 → 52341'}
@@ -206,12 +342,12 @@ function render(){
   set('sample',reply?'正常响应样本|Allowed response':'正常请求样本|Allowed request')
   fields.push(['TLS',option?t('双段 TLS 连接|Two TLS connections'):t('端到端 TLS|End-to-end TLS')],
    step===1?['Handshake',option?'Client ↔ Proxy':'Client ↔ Origin']:[option?(reply?'HTTP status':'HTTP request'):'HTTP',option?(reply?'200 OK':'GET /orders'):t('加密不可见|Encrypted')])
- }else if(returning)fields.push(...(option===2?[['Ingress','Clean IN'],['Policy','PBR · '+host],['Next hop','203.0.113.9 · Core']]:option?[['Outer source','203.0.113.5'],['Outer destination','203.0.113.6'],['IP protocol','47 · GRE']]:[['Ingress dst MAC','02:00:00:00:00:01'],['Egress dst MAC','02:00:00:00:00:02']]))
+ }else if(returning)fields.push(...(option===3?[['VRF','CLEAN'],['Route','192.0.2.0/24']]:option===2?[['Ingress','Clean IN'],['Policy','PBR · '+host],['Next hop','203.0.113.9 · Core']]:option?[['Outer source','203.0.113.5'],['Outer destination','203.0.113.6'],['IP protocol','47 · GRE']]:[['Ingress dst MAC','02:00:00:00:00:01'],['Egress dst MAC','02:00:00:00:00:02']]))
  else fields.push(['Path',reply?'RETURN':proxy?returning?'UPSTREAM':'VIP':active?'SCRUB':'DIRECT'])
  $('packet').innerHTML=fields.map(([k,v],i)=>'<div><small>'+k+'</small><code style="color:var(--'+(returning&&(proxy?i>0:i>=4)?'blue':'ink')+')">'+v+'</code></div>').join('')
  draw({proxy,dyn,active,attack,filtering,reply,returning})
 }
-function draw({proxy,dyn,active,attack,filtering,reply,returning}){
+function draw({route,bypass,proxy,dyn,active,attack,filtering,reply,returning}){
  const colors=['var(--green)','var(--red)','var(--blue)','#9965e5','var(--edge)']
  $('key').innerHTML=['业务|Normal','异常|Abnormal','清洗后|Clean','控制|Control'].map((s,i)=>'<span style="color:'+colors[i]+'">● '+t(s)+'</span>').join('')
  let lines='',nodes=''
@@ -226,7 +362,7 @@ function draw({proxy,dyn,active,attack,filtering,reply,returning}){
  const router='<g stroke="'+color+'" stroke-width="1.8" fill="var(--panel)" stroke-linejoin="round"><path d="M-41 -9 0 -29 41 -9V11L0 31 -41 11Z"/><path d="M-41 -9 0 11 41 -9M0 11V31M-33 2l22 11M-33 8l22 11"/><path fill="'+color+'" opacity=".15" d="M0 11 41 -9V11L0 31Z"/><path fill="none" stroke-width="2.8" d="M-20 -9H20m-6 -5 7 5-7 5M-14 -14l-7 5 7 5M0 -20V2"/></g>'
  const drop='<circle r="26" stroke="'+color+'" stroke-width="2" fill="var(--panel)"/><path stroke="'+color+'" stroke-width="3" d="M-10 -10L10 10M-10 10L10 -10"/>'
  const graphic=[c===1?botnet(color):clientUser(color),router,appliance(color,filtering),rack(color),proxy?rack(color):monitor(color),drop][icon]
- nodes+='<g transform="translate('+x+' '+y+')"><g transform="scale(.9)">'+graphic+'</g><text x="0" y="'+(above?-52:58)+'" font-size="16" font-weight="600" text-anchor="middle" fill="var(--ink)">'+(!proxy&&mode<3&&icon===3&&en?'<tspan x="0">Protected</tspan><tspan x="0" dy="1.1em">server</tspan>':t(label))+'</text></g>'
+ nodes+='<g transform="translate('+x+' '+y+')"><g transform="scale(.9)">'+graphic+'</g><text x="0" y="'+(above?-52:58)+'" font-size="16" font-weight="600" text-anchor="middle" fill="var(--ink)">'+(!view&&!proxy&&mode<3&&icon===3&&en?'<tspan x="0">Protected</tspan><tspan x="0" dy="1.1em">server</tspan>':t(label))+'</text></g>'
  }
  // End links at equipment ports so traffic never passes through a caption.
  const clean=active&&!reply
@@ -234,7 +370,48 @@ function draw({proxy,dyn,active,attack,filtering,reply,returning}){
  function tag(x,y,name){
   nodes+='<text x="'+x+'" y="'+y+'" text-anchor="middle" fill="var(--blue)" font-size="17" font-weight="600">'+name+'</text>'
  }
- if(mode>=3){
+ if(route){
+   const points=view===2?route.slice().reverse():route
+   const gap=610/(points.length-1)
+   points.forEach((v,i)=>{
+     const x=80+i*gap
+     node(x,196,v,view===3?(i?1:4):!i?0:v.startsWith('源站')?3:/边界|接入|骨干|核心|网关/.test(v)?1:2,view===3?3:i?2:0,i%2===0)
+     if(i)link(view===2?'M'+(x-34)+' 196H'+(x-gap+34):'M'+(x-gap+34)+' 196H'+(x-34),view===3?3:view===2?0:2)
+   })
+   tag(385,352,t(planes[view]))
+ }else if(mode===6){
+   node(80,130,'正常用户|User',0,0,true)
+   node(80,305,'僵尸网络|Botnet',0,1)
+   node(265,130,'入口|Ingress',1,2,true)
+   node(470,130,'串联设备|Inline',2,2,true)
+   node(685,130,'服务器|Server',3,2,true)
+   link(reply?'M232 130H113':'M113 130H232',0)
+   link('M112 305L244 153',attack||bypass?1:idle)
+   if(bypass){
+    link('M282 152L350 238H600L670 152',0)
+    link('M272 157L345 250H605L680 157',1)
+    tag(470,295,'BYPASS')
+   }else{
+    link(reply?'M437 130H298':'M298 130H437',0)
+    link(reply?'M652 130H503':'M503 130H652',reply?0:2)
+    if(attack)link('M298 144H437',1)
+    if(step===2)link('M503 144H652',1)
+    if(filtering){node(470,302,'DROP',5,1);link('M470 165V272',1)}
+    tag(363,107,'10 Gbit/s')
+   }
+ }else if(mode===5){
+   multi(node,link,tag)
+ }else if(mode===0&&option===2){
+   node(85,120,'用户|User',0,0,true)
+   node(85,295,'僵尸网络|Botnet',0,1)
+   node(385,120,'UDP 代理|UDP proxy',2,2,true)
+   node(685,120,'源站|Origin',3,2,true)
+   link(reply?'M352 120H118':'M118 120H352',0)
+   link(reply?'M652 120H418':'M418 120H652',step>=4?2:idle)
+   link('M118 295H203L360 144',attack?1:idle)
+   tag(228,105,'UDP 9000')
+   if(filtering)tag(325,240,'DROP')
+ }else if(mode>=3){
    const edge=mode===3,near=mode===4,direct=mode===5&&reply
    node(80,126,'正常用户|User',0,0,true)
    node(80,296,'僵尸网络|Botnet',0,1)
@@ -259,14 +436,20 @@ function draw({proxy,dyn,active,attack,filtering,reply,returning}){
     link('M318 126H462',near?0:step===4?2:idle)
     link('M528 126H652',near?0:step===4?2:idle)
     link('M113 296H252',attack||near&&step===4?1:idle)
-    const pass=near&&(attack||step===4&&option)
+    const pass=near&&(attack||step===4&&option===1)
     link('M318 296L470 148',pass?1:idle)
     if(pass)link('M528 138H652',1)
     if(near){
+     if(option===3){
+      node(530,296,'近源清洗|Scrubber',2)
+      link('M318 296H497',step===4?1:idle)
+      link('M530 266L504 160',step===4?2:idle)
+      if(step===4)tag(418,278,'FILTER')
+     }else{
      node(530,296,'策略控制器|Controller',4,3)
      link('M497 296H318',step===3||step===5?3:idle)
-     tag(410,280,'FlowSpec')
-     if(step===4)tag(184,280,option?'LIMIT':'DROP')
+     tag(410,280,nearName())
+     if(step===4)tag(184,280,option===1?'LIMIT':'DROP')}
     }else{
      tag(385,110,variants[2][option])
      tag(543,310,'192.0.2.0/24')
@@ -319,7 +502,7 @@ function draw({proxy,dyn,active,attack,filtering,reply,returning}){
    if(clean)tag(385,88,'PBR')
   }else{
    link('M485 268V135',clean?2:idle)
-   if(clean)tag(523,212,option===1?'GRE':'L2')
+   if(clean)tag(523,212,option===1?'GRE':option===3?'VRF':'L2')
   }
   link(reply?'M452 104H318':'M318 104H452',clean?(option===2?2:idle):0)
   link(reply?'M655 104H518':'M518 104H655',clean?2:0)
@@ -332,7 +515,7 @@ function draw({proxy,dyn,active,attack,filtering,reply,returning}){
    link('M520 310H662',1)
   }
  }
- $('map').innerHTML='<svg viewBox="0 0 770 404" role="img" aria-label="'+t(modes[mode])+'">'+lines+nodes+'</svg>'
+ $('map').innerHTML='<svg viewBox="0 0 770 404" role="img" aria-label="'+t(families[family])+'">'+lines+nodes+'</svg>'
 }
 function stop(){clearInterval(timer);timer=null}
 function go(i){stop();step=i;render()}
@@ -340,13 +523,13 @@ for(const id of ['modes','steps'])$(id).onclick=e=>{
  const b=e.target.closest('button')
  if(!b)return
  if(id==='modes')changeMode(+b.dataset.i)
- else go(+b.dataset.i)
+ else {view=0;go(+b.dataset.i);showMap()}
 }
 function showMap(){
  if(matchMedia('(max-width:1080px)').matches)document.querySelector('.phoneTabs button')?.click()
 }
 function changeMode(i){
- showRib=false;mode=i
+ showRib=false;family=i;trigger=view=0;mode=ids[i]
  option=0
  go(0)
  showMap()
@@ -354,9 +537,12 @@ function changeMode(i){
 $('scene').onchange=e=>changeMode(e.target.selectedIndex)
 $('routeChoice').onchange=$('method').onchange=e=>{
  option=e.target.selectedIndex
- go(mode>=3?4:mode===0?step:stages[mode].length-2)
+ go(view?step:mode>=3?4:mode===0?step:stages[mode].length-2)
  showMap()
 }
+$('trigger').onchange=e=>{trigger=e.target.selectedIndex;mode=trigger?2:1;showRib=false;go(0)}
+$('plane').onchange=e=>{view=e.target.selectedIndex;go(step)}
+$('phasePick').onchange=e=>{view=0;go([0,mode===1?1:2,mode===1||mode===4?4:3,$('steps').children.length-1][e.target.selectedIndex])}
 $('play').onclick=()=>{
  if(timer)return go(step)
  const end=(mode===0?proxySteps[option]:stages[mode]).length-1
@@ -366,7 +552,7 @@ $('play').onclick=()=>{
 }
 $('prev').onclick=()=>go(step-1)
 $('next').onclick=()=>go(step+1)
-$('reset').onclick=()=>go(0)
+$('reset').onclick=()=>{view=0;go(0)}
 $('lang').onclick=()=>{en=!en;document.documentElement.lang=en?'en':'zh-CN';render()}
 $('night').onclick=()=>document.documentElement.classList.toggle('dark')
 render()
