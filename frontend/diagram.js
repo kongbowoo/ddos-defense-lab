@@ -120,15 +120,15 @@ function topology(l,m,t,playing,speed) {
 // Each trace is an independent example for the selected lifecycle phase.
 // A self-event is a local observation, never a packet on the wire.
 const sources={
- 'SYN Flood':['9293#3.5','4987#3.6'],
+ 'SYN Flood':['9293#3.5','9293#3.10.7.3','4987#3.6'],
  'TCP Connection Flood':['9293#3.5','9293#3.6'],
  'ACK Flood':['9293#3.10.7'],
  'UDP Flood':['768'],
- 'DNS Request Flood':['1034#4.3.2','1035#4.1'],
+ 'DNS Request Flood':['1034#4.3.2','1035#4.1','7766#5'],
  'DNS Reflection':['1035#4.1.1','5452#9.1'],
  'NTP Reflection':['5905#3'],
- 'HTTP GET Flood':['9110#9.3.1','6585#4'],
- 'HTTP POST Flood':['9110#9.3.3','9110#9.2.2'],
+ 'HTTP GET Flood':['9110#15.4.3','6585#4'],
+ 'HTTP POST Flood':['9110#15.4.8','9110#9.2.2'],
  'HTTPS Flood':['8446#2','6585#4'],
  'ARP Flood':['826'],
  'DHCP Flood':['2131#3.1'],
@@ -199,10 +199,79 @@ function sequence(trace,t){
  const heads=actors.map((a,i)=>text(lane(i),24,t(a),'blue',174)+'<path d="M'+lane(i)+' 34V354" stroke="var(--edge)" stroke-dasharray="4 5"/>')
  const steps=rows.map(([from,to,label],i)=>{
   const x=lane(from),end=lane(to),mid=(x+end)/2,y=49+(i+.5)*298/rows.length
-  const color=from===to?'sub':from<to?'blue':'green'
+  const color=from===to?(/丢弃|拒绝|未放行|超时|未收到|未重传/.test(label)?'red':'sub'):from<to?'blue':'green'
   const dx=Math.sign(end-x)
   const line=dx?'<path d="M'+x+' '+(y+8)+'H'+end+'" stroke="var(--'+color+')" stroke-width="2"/><path d="M'+end+' '+(y+8)+'l'+(-10*dx)+' -5v10Z" fill="var(--'+color+')"/>':'<rect x="'+(mid-92)+'" y="'+(y-15)+'" width="184" height="27" fill="var(--soft)" stroke="var(--line)"/>'
   return text(18,y+4,String(i+1),'sub')+line+text(mid,y+(dx?1:5),t(label),color,dx?Math.abs(end-x)-12:171)
  })
  return heads.join('')+steps.join('')
+}
+
+// Verification is a separate exchange from overload detection.
+// Each example describes one policy, not an appliance default.
+const policyExamples={
+ 'SYN Flood':[
+  ['probe','基本源认证 · §4.3.1|Source check · §4.3.1','防护设备发出确认号不可接受的 SYN/ACK。若收到与探测匹配的 RST，短时放行后续 SYN。真正的握手由客户端与源站完成。|An unacceptable ACK in SYN/ACK can elicit a matching RST. A later SYN is admitted briefly. The client then handshakes with the origin.','RST 不要求服务器重传。图中后续 SYN 由客户端重试产生。回包只能提供可达性线索，不能证明请求无害。|RST does not request retransmission. The client retries. A matching response is only a reachability signal.'],
+  ['retry','首包丢弃 · §4.3.3|First SYN drop · §4.3.3','先丢弃首个 SYN，收到重传后再进行源认证。没有重传时不发送探测，正常连接可能增加等待时间。|Drop the first SYN. Probe only after a retry. This delays legitimate connections.','重传只是触发验证的条件，仍需校验响应。|A retry triggers verification and does not prove legitimacy.'],
+  ['cookie','SYN Cookie 代理|SYN cookie proxy','前端代理在 SYN/ACK 中携带 Cookie，验证最终 ACK 后才单独向源站发起握手。|The proxy checks the cookie in the final ACK before starting a separate upstream handshake.','独立的代理示例，不等同于 RST 探测。|A separate proxy example, distinct from RST probing.']
+ ],
+ 'DNS Request Flood':[
+  ['dns','递归 DNS · TCP 验证|Recursive DNS · TCP','在递归服务入口示例中，设备以 TC=1 的 UDP 应答提示客户端改用 TCP。代理校验 TCP 重试后才转交查询。|The edge signals truncation with TC=1. A TCP retry is verified before the proxy forwards the query to the resolver.','仅适合支持 TCP 重试的客户端。TCP 不可达时正常用户也可能失败。|Legitimate clients may fail if TCP is unavailable.'],
+  ['zone','按域限速|Zone quota','按域名统计查询速率，只限制超出配额的请求。|Count queries by zone and limit excess traffic.','按域限速不等同于源认证。|A zone quota does not verify source reachability.']
+ ],
+ 'HTTP GET Flood':[
+  ['get','302 重定向 · §3.3.1|302 redirect · §3.3.1','浏览器收到 302 后访问验证地址。代理校验返回的标记，临时授权，再将原资源请求送达源站。|A browser follows a 302 to a verification URL. The proxy validates the token and admits a subsequent request for the original resource.','仅示意浏览器场景。能跟随跳转不代表真人，认证后仍需限流。|Following a redirect does not prove a human is present. Retain quotas.'],
+  ['quota','按请求限速|Request quota','超出路由配额时由代理向客户端返回 HTTP 429。|The proxy returns HTTP 429 for excess requests.','需能读取 HTTP。|HTTP visibility required.']
+ ],
+ 'HTTP POST Flood':[
+  ['post','307 与 Cookie · §3.4.1|307 + Cookie · §3.4.1','代理在提交前返回 307 和 Cookie。浏览器保留 POST 方法及请求体，代理验证后只向源站提交一次。|The proxy responds before forwarding. The browser preserves POST and the body. Only the verified request reaches the origin.','限可安全重发请求体的浏览器；跨域或已提交的写请求不能照搬。|Use only with replayable bodies before origin processing, not arbitrary APIs.'],
+  ['quota','写入配额|Write quota','执行写入前核对身份和配额，超限返回 429。|Check identity and quota before writing. Return 429 on excess.','对已提交操作应使用幂等机制。|Protect committed operations with idempotency.']
+ ]
+}
+function challenge(kind,ok){
+ const client='客户端|Client',edge='防护设备|Anti-DDoS',server='源站|Origin'
+ const local=label=>[1,1,label]
+ const wait=[local('等待超时|Timed out'),local('未放行|Not admitted')]
+ if(kind==='probe'||kind==='retry'){
+  const rows=[[0,1,'SYN']]
+  if(kind==='retry'){
+   rows.push(local('丢弃首包|Drop first SYN'))
+   if(!ok)return {actors:[client,edge,server],rows:[...rows,local('未重传 · 不探测|No retry, no probe')]}
+   rows.push([0,1,'SYN · 重传|SYN retry'])
+  }
+  rows.push([1,0,'SYN/ACK · ACK 不可接受|SYN/ACK · invalid ACK'])
+  return {actors:[client,edge,server],rows:rows.concat(ok?[
+   [0,1,'RST'],local('匹配探测 · 临时放行|Match · short permit'),
+   [0,1,'SYN · 重试|SYN retry'],[1,2,'SYN'],[2,0,'SYN/ACK'],[0,2,'ACK']
+  ]:wait)}
+ }
+ if(kind==='dns')return {actors:[client,'DNS 代理|DNS proxy','递归服务器|Resolver'],rows:[
+  [0,1,'UDP · DNS query'],[1,0,'UDP · TC=1'],
+  ...(ok?[[0,1,'TCP SYN'],[1,0,'SYN/ACK'],[0,1,'ACK'],[0,1,'TCP · DNS query'],[1,2,'DNS query'],[2,1,'DNS reply'],[1,0,'TCP · DNS reply']]:wait)
+ ]}
+ if(kind==='get'||kind==='post'){
+  const post=kind==='post',verb=post?'POST /orders':'GET /search'
+  return {actors:['浏览器|Browser','HTTP 代理|HTTP proxy',server],rows:[
+   [0,1,verb],[1,0,post?'307 · Set-Cookie + Location':'302 · Location'],
+   ...(ok?[...(post?[[0,1,'POST · Cookie + Body'],local('验证 Cookie|Check cookie')]:
+    [[0,1,'GET /verify?token=…'],local('验证标记|Check token'),[1,0,'302 · /search + Cookie'],[0,1,'GET /search · Cookie'],local('验证 Cookie|Check cookie')]),
+    [1,2,verb],[2,1,'HTTP 200'],[1,0,'HTTP 200']]:wait)
+  ]}
+ }
+}
+function defenseTrace(l,phase,enabled,kind){
+ if(!enabled||phase<4)return protocol(l,phase,enabled)
+ const ok=phase===5
+ const auth=challenge(kind,ok)
+ if(auth)return auth
+ const flow=(actors,...rows)=>({actors,rows})
+ if(l.name==='QUIC Flood'&&!ok)return flow(['客户端|Client','QUIC 端点|QUIC endpoint','应用|App'],[0,1,'Initial'],[1,0,'Retry · Token'],[1,1,'无有效重试|No valid retry'],[1,1,'未交付应用|Not delivered'])
+ if(l.name==='TCP Connection Flood'&&ok)return flow(['客户端|Client','接入代理|Proxy','源站|Origin'],[0,1,'SYN'],[1,0,'SYN/ACK'],[0,1,'ACK'],[1,1,'配额允许|Within quota'],[1,2,'SYN'],[2,1,'SYN/ACK'],[1,2,'ACK'],[1,1,'双侧已建立|Both legs ready'])
+ if(l.reflect&&ok){
+  const dns=l.name==='DNS Reflection',q=dns?'DNS query':'NTP request',a=dns?'DNS reply':'NTP reply'
+  return flow(['受保护端|Protected host','防护设备|Anti-DDoS','服务端|Server'],[0,1,q],[1,1,'记录查询|Track request'],[1,2,q],[2,1,a],[1,1,dns?'匹配端点、ID、问题|Tuple, ID, question':'匹配对端与请求|Peer + request'],[1,0,a])
+ }
+ if(l.name.startsWith('DHCP')&&ok)return flow(['新客户端|Client','接入交换机|Switch','DHCP 服务器|Server'],
+  [0,1,'DHCPDISCOVER'],[1,1,'端口配额允许|Within port quota'],[1,2,'DHCPDISCOVER'],[2,1,'DHCPOFFER'],[1,0,'DHCPOFFER'],[0,1,'DHCPREQUEST'],[1,2,'DHCPREQUEST'],[2,1,'DHCPACK'],[1,0,'DHCPACK'])
+ return protocol(l,phase,enabled)
 }

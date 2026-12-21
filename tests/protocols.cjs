@@ -3,7 +3,7 @@ const fs = require('node:fs')
 const assert = require('node:assert/strict')
 const source = file => fs.readFileSync(__dirname+'/../frontend/'+file, 'utf8')
 const {lessons,sampleLesson}=require('../frontend/lessons.js')
-const {protocol,standards}=Function(source('diagram.js')+';return {protocol,standards}')()
+const {protocol,standards,defenseTrace,policyExamples}=Function(source('diagram.js')+';return {protocol,standards,defenseTrace,policyExamples}')()
 const get=(name,step)=>protocol(lessons.find(l=>l.name===name),step,true).rows
 for(const l of lessons){
  assert.ok(standards(l.name).includes('https://'))
@@ -32,3 +32,25 @@ for(const name of Object.keys(profiles))for(const policy of ['observe','limit','
  if(policy==='observe')assert.equal(x.falseDrop+x.blocked,0)
 }
 console.log(lessons.length+' lessons and '+Object.keys(profiles).length+' traffic models passed')
+
+for(const [name, options] of Object.entries(policyExamples)){
+ const lesson=lessons.find(l=>l.name===name)
+ assert.ok(lesson)
+ for(const [kind] of options){
+  if(!['probe','retry','dns','get','post'].includes(kind))continue
+  const trace=step=>defenseTrace(lesson,step,true,kind).rows
+  assert.ok(trace(4).every(([a,b])=>a!==2&&b!==2),kind)
+  const rows=trace(5)
+  const upstream=rows.findIndex(([a,b])=>a===1&&b===2)
+  assert.ok(upstream>0)
+  const before=rows.slice(0,upstream)
+  if(kind==='probe'||kind==='retry'){
+   assert.deepEqual(before.slice(-4,-2).map(r=>r.slice(0,2)),[[1,0],[0,1]])
+   assert.equal(before.at(-3)[2],'RST')
+   assert.match(before.at(-1)[2],/SYN retry/)
+  }else{
+   assert.match(before[1][2],{dns:/TC=1/,get:/302/,post:/307/}[kind])
+   assert.match(before.at(-1)[2],kind==='dns'?/TCP .*DNS query/:/Check cookie/)
+  }
+ }
+}
