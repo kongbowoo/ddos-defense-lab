@@ -147,7 +147,7 @@ header>a[hidden],#pick,.phoneTabs,.logPages{display:none!important}
  body:not(.diagram-only) nav{min-height:min-content}
 }
 /* Shared chrome and type scale */
-:root{--panel-border:1px solid var(--edge);--panel-radius:6px;--control-radius:5px;--body-size:14px;--menu-size:13px;--heading-size:16px;--caption-size:12px}
+:root{--panel-border:1px solid var(--edge);--panel-radius:0;--control-radius:0;--body-size:14px;--menu-size:13px;--heading-size:16px;--caption-size:12px}
 #app{transform:scale(var(--viewport-scale,1));flex:none}
 body,#app{font-size:var(--body-size);line-height:1.5}
 body :is(nav,aside,section,.card,dialog),.dashboard #metrics section{
@@ -229,3 +229,6 @@ body header button:hover,#app header button:hover,body header .siteNav a:hover,#
  #detail{padding:8px 12px}
  #detail p{margin:4px 0 8px}
 }
+
+/* Square edges for form controls and secondary actions as well. */
+body :is(.dot,input,textarea,fieldset,dialog,form button,summary){border-radius:0}
