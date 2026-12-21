@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&amp;family=JetBrains+Mono:wght@400..800&amp;display=swap">
 <link rel="stylesheet" href="lab.css?v=gesture-only">
 <script defer src="lessons.js?v=protocol4"></script>
-<script defer src="diagram.js?v=protocol4"></script>
-<script defer src="lab.js?v=protocol4"></script>
+<script defer src="diagram.js?v=verify5"></script>
+<script defer src="lab.js?v=verify5"></script>
 <script defer src="zoom.js?v=gesture-only"></script>
 </head>
 <body><div class="viewport-content">
@@ -28,7 +28,7 @@
 <nav><h2 id="catalog"></h2><div id="filters"></div><div id="list"></div></nav>
 <section id="stage">
 <div class="toolbar"><div id="views"></div><button id="protect"></button></div>
-<div id="drawing"></div>
+<div id="traceBar" hidden><select id="policyChoice" aria-label="防护机制 / Mechanism"></select><span id="traceName"></span><button id="reject"></button><button id="admit"></button></div><div id="drawing"></div>
 <div id="legend"></div>
 <div id="meters"></div>
 </section>
@@ -41,4 +41,13 @@
 </section>
 </main></div>
 <dialog><form method="dialog"><button>✕</button></form><div id="notes"></div></dialog>
-<script defer src="fit.js?v=shared2"></script><link rel="stylesheet" href="ui.css?v=square3"><script defer src="ui.js?v=report1"></script><style>@media(min-width:1081px){#list button{padding:3px 7px;line-height:16px;font-size:13px}#list button small{font-size:11px;line-height:14px}#detail p{font-size:13px;line-height:1.4}#flow .event{font-size:12px;line-height:14px;grid-template-columns:5% 12% 19% 17% 1fr 11%}#detail h1{font-size:18px;line-height:22px}#detail{padding:7px 10px}#detail p{margin:3px 0 5px}#detail input{margin-block:5px}#detail b{font-size:13px}#flow,aside{min-height:0}#list button:after{display:none}}#notes a{display:inline-block;padding:4px 7px;margin:3px 2px}dialog{font-size:13px}#legend{font-size:12px}</style></body></html>
+<script defer src="fit.js?v=shared2"></script><link rel="stylesheet" href="ui.css?v=square3"><script defer src="ui.js?v=report1"></script><style>@media(min-width:1081px){#list button{padding:3px 7px;line-height:16px;font-size:13px}#list button small{font-size:11px;line-height:14px}#detail p{font-size:13px;line-height:1.4}#flow .event{font-size:12px;line-height:14px;grid-template-columns:5% 12% 19% 17% 1fr 11%}#detail h1{font-size:18px;line-height:22px}#detail{padding:7px 10px}#detail p{margin:3px 0 5px}#detail input{margin-block:5px}#detail b{font-size:13px}#flow,aside{min-height:0}#list button:after{display:none}}#notes a{display:inline-block;padding:4px 7px;margin:3px 2px}dialog{font-size:13px}#legend{font-size:12px}</style><style>
+#traceBar:not([hidden]){display:flex;align-items:center;gap:5px;background:var(--panel);padding:5px 9px;border-bottom:1px solid var(--line)}
+#traceBar select{min-width:0;max-width:65%;font:600 13px var(--sans)}
+#traceName{margin-right:auto;font-size:13px}
+#traceBar button{white-space:nowrap}
+#traceBar [aria-pressed=true]{background:var(--soft);border-color:currentColor}
+#reject[aria-pressed=true]{color:var(--red)}
+#admit[aria-pressed=true]{color:var(--green)}
+@media(max-width:1080px){#traceBar button,#traceBar select{min-height:36px;font-size:12px}#legend{font-size:11px}}
+</style></body></html>
