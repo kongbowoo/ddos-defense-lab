@@ -33,6 +33,11 @@
 #packet div{border-bottom:1px solid var(--line);padding-bottom:5px}
 #app select{width:100%;font-size:14px}
 #app button:disabled{opacity:.45;cursor:default}
+#app .card:nth-child(2)>.cap:first-child{align-items:center;gap:6px;padding:7px}
+#app #scene,#app #routeChoice{flex:1;min-width:0;width:0;padding:8px 4px;cursor:pointer}
+#app #scene{color:var(--blue);font-weight:700}
+@media(max-width:600px){#app #scene,#app #routeChoice{font-size:12px}#count{font-size:11px!important}}
+@media(max-height:520px) and (max-width:1080px){#app #count{display:none}}
 </style></head><body><div id="app">
 <header>
 <svg width="44" height="48" viewBox="0 0 44 48" fill="#174ec4" aria-hidden="true">
@@ -47,7 +52,7 @@
 <div class="card"><div class="cap" id="title"></div><div id="modes" class="pad"></div>
 <div class="pad"><label for="method" id="label"></label><select id="method"></select></div>
 <div class="cap" id="process"></div><div id="steps" class="pad"></div></div>
-<div class="card"><div class="cap"><span id="scene"></span><code id="count"></code></div>
+<div class="card"><div class="cap"><select id="scene" aria-label="部署架构 / Deployment"></select><select id="routeChoice" aria-label="回注或代理 / Method"></select><code id="count"></code></div>
 <div id="map"></div><div class="key" id="key"></div>
 <div class="play"><button id="prev">◀</button><button id="play"></button><button id="next">▶</button><button id="reset">↺</button></div>
 <div class="cap" id="tableTitle"></div><table id="routes"></table></div>
@@ -81,18 +86,23 @@ function render(){
  const proxy=mode===0, dyn=mode===1, list=stages[mode], last=step===list.length-1
  const active=!proxy&&(!dyn||step>=3&&!last), attack=step>=(dyn?1:2)&&step<=(dyn?4:3)
  const filtering=step===(dyn?4:3), reply=last&&!dyn, returning=step===list.length-2
- const method=proxy?['L4 · TCP 443','L7 · HTTPS']:['L2 · 二层回注|L2 · Ethernet','GRE · 隧道回注|GRE · Tunnel']
+ const method=proxy?['L4 · TCP 443','L7 · HTTPS']:['L2 · 二层回注|L2 · Ethernet','GRE · 隧道回注|GRE · Tunnel','PBR · 策略路由|PBR · Policy routing']
  const set=(id,s)=>$(id).textContent=t(s)
- for(const [id,s] of Object.entries({home:'攻防课堂|Explorer',board:'流量仪表盘|Dashboard',title:'部署架构|Deployment',label:proxy?'代理模式|Proxy mode':'回注方式|Reinjection',process:'处理流程|Steps',scene:modes[mode],phase:'处理原理|How it works',sample:'报文样本|Packet sample',tableTitle:proxy?'代理转发表|Proxy mapping':'边界路由表 · 内部网络|Edge routes · internal',note:'本地模拟 · 使用文档示例地址|Local simulation · Example addresses',play:timer?'暂停|Pause':last?'重播|Replay':'播放|Play',lang:'EN|中文',count:(step+1)+' / '+list.length}))set(id,s)
+ for(const [id,s] of Object.entries({home:'攻防课堂|Explorer',board:'流量仪表盘|Dashboard',title:'部署架构|Deployment',label:proxy?'代理模式|Proxy mode':'回注方式|Reinjection',process:'处理流程|Steps',phase:'处理原理|How it works',sample:'报文样本|Packet sample',tableTitle:proxy?'代理转发表|Proxy mapping':'边界路由表 · 内部网络|Edge routes · internal',note:'本地模拟 · 使用文档示例地址|Local simulation · Example addresses',play:timer?'暂停|Pause':last?'重播|Replay':'播放|Play',lang:'EN|中文',count:(step+1)+' / '+list.length}))set(id,s)
  $('prev').disabled=!step
  $('next').disabled=last
  const buttons=(arr,index)=>arr.map((v,i)=>'<button data-i="'+i+'" aria-pressed="'+(i===index)+'" class="'+(i===index?'on':'')+'">'+v+'</button>').join('')
  $('modes').innerHTML=buttons(modes.map(t),mode)
  $('steps').innerHTML=buttons(list.map(([name],i)=>'<code>0'+(i+1)+'</code>'+t(name)),step)
- $('method').innerHTML=method.map(x=>'<option>'+t(x)+'</option>').join('')
- $('method').selectedIndex=option
+ for(const [id,items,value] of [['scene',modes,mode],['routeChoice',method,option],['method',method,option]]){
+  const select=$(id)
+  const labels=items.map(t)
+  if(select.length!==labels.length||labels.some((v,i)=>select.options[i].text!==v))
+   select.replaceChildren(...labels.map((v,i)=>new Option(v,i)))
+  select.selectedIndex=value
+ }
  let [name,desc]=list[step]
- if(returning&&!proxy)desc=option?'出口封装 GRE，外层目的为核心隧道端点。核心解封装后使用独立路由表送达源站，避免再次引流。|GRE carries the original packet to the core. After decapsulation a separate routing table avoids a loop.':'出口网卡与核心下一跳在同一二层网络。重写以太网地址，保留原 IP，绕开入口引流路由。|The egress NIC shares a LAN with the core. Rewrite Ethernet addresses and keep both IPs, bypassing the diversion route.'
+ if(returning&&!proxy)desc=option===2?'清洗后的报文从专用接口进入边界路由器。PBR 匹配回注口和目的 IP，指定核心为下一跳，避免再次命中引流 /32。|Clean packets return to a dedicated edge interface. PBR matches ingress and destination, sending them to the core instead of following the diversion /32 again.':option?'出口封装 GRE，外层目的为核心隧道端点。核心解封装后使用独立路由表送达源站，避免再次引流。|GRE carries the original packet to the core. After decapsulation a separate routing table avoids a loop.':'出口网卡与核心下一跳在同一二层网络。重写以太网地址，保留原 IP，绕开入口引流路由。|The egress NIC shares a LAN with the core. Rewrite Ethernet addresses and keep both IPs, bypassing the diversion route.'
  if(returning&&proxy&&option)desc='代理终止 TLS，按域名选择源站并重新加密。代理重写 X-Forwarded-For，源站仅信任来自代理的头部。|Terminate TLS, select by host and re-encrypt. Rewrite X-Forwarded-For and trust it only from the proxy.'
  $('info').innerHTML='<b>'+t(name)+'</b>'+t(desc)
 
@@ -103,8 +113,12 @@ function render(){
  let src=client,dst=proxy?vip:host,ports='52341 → '+(proxy?'443':'53')
  if(proxy&&returning){src=origin;dst=host;ports='41000 → 443'}
  if(reply){src=proxy?vip:host;dst=client;ports=(proxy?'443':'53')+' → 52341'}
+ if(returning&&!proxy&&option===2){
+  set('tableTitle','边界转发决策 · PBR|Edge forwarding · PBR')
+  $('routes').innerHTML=row(['入接口|Ingress','匹配|Match','下一跳|Next hop'],false,'th')+row(['公网口|WAN',host+'/32','清洗中心|Scrubber'])+row(['回注口|Clean IN','PBR · '+host,'核心路由器|Core'],true)
+ }
  const fields=[['Protocol',proxy?(option?'HTTPS / TCP':'TCP'):'UDP / DNS'],['Source IP',src],['Destination IP',dst],['Ports',ports]]
- if(returning&&!proxy)fields.push(...(option?[['Outer source','203.0.113.5'],['Outer destination','203.0.113.6'],['IP protocol','47 · GRE']]:[['Ingress dst MAC','02:00:00:00:00:01'],['Egress dst MAC','02:00:00:00:00:02']]))
+ if(returning&&!proxy)fields.push(...(option===2?[['Ingress','Clean IN'],['Policy','PBR · '+host],['Next hop','192.0.2.1 · Core']]:option?[['Outer source','203.0.113.5'],['Outer destination','203.0.113.6'],['IP protocol','47 · GRE']]:[['Ingress dst MAC','02:00:00:00:00:01'],['Egress dst MAC','02:00:00:00:00:02']]))
  else fields.push(['Path',reply?'RETURN':proxy?returning?'UPSTREAM':'VIP':active?'SCRUB':'DIRECT'])
  $('packet').innerHTML=fields.map(([k,v],i)=>'<div><small>'+k+'</small><code style="color:var(--'+(returning&&(proxy?i>0:i>=4)?'blue':'ink')+')">'+v+'</code></div>').join('')
  draw({proxy,dyn,active,attack,filtering,reply,returning})
@@ -126,44 +140,64 @@ function draw({proxy,dyn,active,attack,filtering,reply,returning}){
  const graphic=[monitor(color),router,appliance(color,filtering),rack(color),proxy?rack(color):monitor(color),drop][icon]
  nodes+='<g transform="translate('+x+' '+y+')"><g transform="scale(.9)">'+graphic+'</g><text y="56" font-size="16" font-weight="600" text-anchor="middle" fill="var(--ink)">'+t(label)+'</text></g>'
  }
- node(65,104,'客户端|Client',0,0)
+ node(72,104,'正常客户端|Client',0,0)
+ node(72,270,'攻击者|Attacker',0,1)
  node(705,104,proxy?'源站|Origin':'DNS',3)
  if(proxy){
  node(385,104,'高防 IP|Proxy',2)
- node(385,270,'DNS 解析|DNS',4,3)
- link('M65 104L385 104',step===0||reply?4:0)
+ node(530,270,'DNS 解析|DNS',4,3)
+ link('M72 104L385 104',step===0||reply?4:0)
  link('M385 104L705 104',step===0||reply?4:2)
- if(reply){link('M705 104H385',2);link('M385 104H65',0)}
- link('M65 104V270H385',step===0?3:4)
- if(attack)link('M65 91H385',1)
+ if(reply){link('M705 104H385',2);link('M385 104H72',0)}
+ link('M72 104V36H530V270',step===0?3:4)
+ link('M72 270H180L385 104',attack?1:4)
  }else{
  node(230,104,'边界|Edge',1)
  node(540,104,'核心|Core',1)
  node(385,270,'清洗中心|Scrubber',2)
- link(reply?'M230 104H65':'M65 104H230',0)
+ link(reply?'M230 104H72':'M72 104H230',0)
  link(reply?'M540 104H230':'M230 104H540',active&&!reply?4:0)
  link(reply?'M705 104H540':'M540 104H705',active&&!reply?2:0)
- link('M230 104V270H385',active&&!reply?0:4)
- link('M385 270H540V104',active&&!reply?2:4)
- if(active&&!reply)nodes+='<text x="479" y="256" text-anchor="middle" fill="var(--blue)" font-size="16">'+(option?'GRE':'L2')+'</text>'
- if(attack)link(active?'M65 91H217V257H385':'M65 91H705',1)
+ link('M230 104L314 270H385',active&&!reply?0:4)
+ if(option===2){
+  link('M385 270V204L230 104',active&&!reply?2:4)
+  if(active&&!reply){link('M230 104V55H540V104',2);nodes+='<path d="M440 48l13 7-13 7zM385 207l-7 13h14z" fill="var(--blue)"/>'}
+ }else link('M385 270H540V104',active&&!reply?2:4)
+ if(active&&!reply)nodes+='<text x="'+(option===2?385:479)+'" y="'+(option===2?42:256)+'" text-anchor="middle" fill="var(--blue)" font-size="16">'+['L2','GRE','PBR'][option]+'</text>'
+ link('M72 270V206L230 104',attack?1:4)
+ if(attack)link(active?'M230 104L300 284H385':'M230 91H705',1)
  if(dyn){
- node(65,270,'检测中心|Detector',4,3)
- link('M230 104L65 270',step===2?3:4)
- if(step===3||step===6)link('M385 270L230 104',3)
+ node(211,289,'检测中心|Detector',4,3)
+ link('M230 104L185 137V289H211',step===2?3:4)
+ if(step===3||step===6)link('M385 270L272 104H230',3)
  }
  }
- if(filtering){node(705,270,'DROP',5,1);link(proxy?'M385 104L610 270H705':'M385 270L480 192H705V270',1)}
- $('map').innerHTML='<svg viewBox="0 0 770 350" role="img" aria-label="'+t(modes[mode])+'">'+lines+nodes+'</svg>'
+ if(filtering){node(705,270,'DROP',5,1);link(proxy?'M385 104L650 200L705 270':'M385 270L460 312H640L705 270',1)}
+ $('map').innerHTML='<svg viewBox="0 0 770 366" role="img" aria-label="'+t(modes[mode])+'">'+lines+nodes+'</svg>'
 }
 function stop(){clearInterval(timer);timer=null}
 function go(i){stop();step=i;render()}
 for(const id of ['modes','steps'])$(id).onclick=e=>{
  const b=e.target.closest('button')
  if(!b)return
- if(id==='modes'){mode=+b.dataset.i;option=0;go(0)}else go(+b.dataset.i)
+ if(id==='modes')changeMode(+b.dataset.i)
+ else go(+b.dataset.i)
 }
-$('method').onchange=e=>{option=e.target.selectedIndex;go(step)}
+function showMap(){
+ if(matchMedia('(max-width:1080px)').matches)document.querySelector('.phoneTabs button')?.click()
+}
+function changeMode(i){
+ mode=i
+ option=0
+ go(0)
+ showMap()
+}
+$('scene').onchange=e=>changeMode(e.target.selectedIndex)
+$('routeChoice').onchange=$('method').onchange=e=>{
+ option=e.target.selectedIndex
+ go(mode===0?step:stages[mode].length-2)
+ showMap()
+}
 $('play').onclick=()=>{
  if(timer)return go(step)
  const end=stages[mode].length-1
