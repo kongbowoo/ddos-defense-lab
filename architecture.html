@@ -74,13 +74,13 @@ const stages=[
 ['建立连接|Connection','客户端连接在高防节点终止。回源使用独立连接，源地址和端口随之改变。|The client connection terminates at the proxy. A separate upstream connection changes the source address and port.'],flood,clean,
 ['代理回源|Upstream','四层按端口选择源站，可用 PROXY protocol 传递客户地址。|L4 selects the origin by port. PROXY protocol can carry the client address.'],
 ['返回响应|Response','源站响应先到代理，再由代理通过客户端连接返回。|The origin replies to the proxy, which responds on the client connection.']],
-[['正常路径|Direct path','目的地址命中内部 /24 路由，请求经核心路由器直达服务器。|The internal /24 route forwards requests directly via the core.'],flood,
+[['正常路径|Direct path','目的地址命中内部 /24 路由，请求经核心路由器直达受保护服务器。|The internal /24 route forwards requests to the protected server via the core.'],flood,
 ['检测告警|Detection','边界导出流量统计。检测中心发现目标 IP 超过基线，此时转发路径尚未变化。|The edge exports flow data. The detector flags the IP above baseline. Forwarding is unchanged.'],
 ['发布主机路由|Advertise /32','清洗节点向边界发布内部 /32。最长前缀匹配使目标 IP 转向清洗节点，其他地址仍走 /24。|An internal /32 wins by longest prefix. Other addresses still use the /24.'],clean,
 ['合法流量回注|Reinjection',''],['撤销引流|Withdrawal','流量持续回落，等待观察期结束再撤销 /32，避免频繁切换。|After a hold-down period below threshold, withdraw the /32 to restore the direct path.']],
 [['常驻主机路由|Persistent /32','静态指持续引流。边界始终保留指定 IP 的 BGP 主机路由，不等待攻击告警。|The edge keeps a BGP host route for this destination even without an alert.'],
-['入口接收|Ingress','入口网卡接收发往 DNS 服务器的请求，其他目的地址仍走聚合路由。|The ingress NIC receives DNS requests. Other destinations use the aggregate route.'],flood,clean,
-['出口回注|Reinjection',''],['响应绕行|Direct return','服务器响应经过核心和边界直接返回。清洗设备看不到响应，不能据此统计 NXDOMAIN 比例。|Replies bypass the scrubber via the core and edge. Request-only visibility cannot measure NXDOMAIN ratios.']]
+['入口接收|Ingress','入口网卡接收发往受保护服务器的请求，其他目的地址仍走聚合路由。|The ingress NIC receives requests for the protected server. Other destinations use the aggregate route.'],flood,clean,
+['出口回注|Reinjection',''],['响应绕行|Direct return','受保护服务器的响应经核心和边界直接返回客户端。清洗设备只看到请求，无法单独确认响应是否送达。|Replies from the protected server bypass the scrubber via the core and edge. The scrubber alone cannot confirm delivery.']]
 ]
 function render(){
  const proxy=mode===0, dyn=mode===1, list=stages[mode], last=step===list.length-1
@@ -102,7 +102,7 @@ function render(){
   select.selectedIndex=value
  }
  let [name,desc]=list[step]
- if(returning&&!proxy)desc=option===2?'清洗后的报文从专用接口进入边界路由器。PBR 匹配回注口和目的 IP，指定核心为下一跳，避免再次命中引流 /32。|Clean packets return to a dedicated edge interface. PBR matches ingress and destination, sending them to the core instead of following the diversion /32 again.':option?'出口封装 GRE，外层目的为核心隧道端点。核心解封装后使用独立路由表送达源站，避免再次引流。|GRE carries the original packet to the core. After decapsulation a separate routing table avoids a loop.':'出口网卡与核心下一跳在同一二层网络。重写以太网地址，保留原 IP，绕开入口引流路由。|The egress NIC shares a LAN with the core. Rewrite Ethernet addresses and keep both IPs, bypassing the diversion route.'
+ if(returning&&!proxy)desc=option===2?'清洗后的报文从专用接口进入边界路由器。PBR 匹配回注口和目的 IP，指定核心为下一跳，避免再次命中引流 /32。|Clean packets return to a dedicated edge interface. PBR matches ingress and destination, sending them to the core instead of following the diversion /32 again.':option?'出口封装 GRE，外层目的为核心隧道端点。核心解封装后使用独立路由表送达受保护服务器，避免再次引流。|GRE carries the original packet to the core. After decapsulation a separate routing table avoids a loop.':'出口网卡与核心下一跳在同一二层网络。重写以太网地址，保留原 IP，绕开入口引流路由。|The egress NIC shares a LAN with the core. Rewrite Ethernet addresses and keep both IPs, bypassing the diversion route.'
  if(returning&&proxy&&option)desc='代理终止 TLS，按域名选择源站并重新加密。代理重写 X-Forwarded-For，源站仅信任来自代理的头部。|Terminate TLS, select by host and re-encrypt. Rewrite X-Forwarded-For and trust it only from the proxy.'
  $('info').innerHTML='<b>'+t(name)+'</b>'+t(desc)
 
@@ -110,14 +110,14 @@ function render(){
  const row=(a,hit=false,tag='td')=>'<tr class="'+(hit?'hit':'')+'">'+a.map(v=>'<'+tag+'>'+t(v)+'</'+tag+'>').join('')+'</tr>'
  $('routes').innerHTML=proxy?row(['连接|Leg','源|Source','目标|Destination'],false,'th')+row(['客户端|Client',client+':52341',vip+':443'],step<4)+row(['回源|Upstream',origin+':41000',host+':443'],step>=4):
  row(['前缀|Prefix','下一跳|Next hop','状态|State'],false,'th')+row(['192.0.2.0/24','核心路由器|Core',active?'已安装|Installed':'命中|Selected'],!active)+row([host+'/32','清洗中心|Scrubber',active?'命中|Selected':last?'已撤销|Withdrawn':'未发布|Absent'],active)
- let src=client,dst=proxy?vip:host,ports='52341 → '+(proxy?'443':'53')
+ let src=client,dst=proxy?vip:host,ports='52341 → 443'
  if(proxy&&returning){src=origin;dst=host;ports='41000 → 443'}
- if(reply){src=proxy?vip:host;dst=client;ports=(proxy?'443':'53')+' → 52341'}
+ if(reply){src=proxy?vip:host;dst=client;ports='443 → 52341'}
  if(returning&&!proxy&&option===2){
   set('tableTitle','边界转发决策 · PBR|Edge forwarding · PBR')
   $('routes').innerHTML=row(['入接口|Ingress','匹配|Match','下一跳|Next hop'],false,'th')+row(['公网口|WAN',host+'/32','清洗中心|Scrubber'])+row(['回注口|Clean IN','PBR · '+host,'核心路由器|Core'],true)
  }
- const fields=[['Protocol',proxy?(option?'HTTPS / TCP':'TCP'):'UDP / DNS'],['Source IP',src],['Destination IP',dst],['Ports',ports]]
+ const fields=[['Protocol',proxy&&option?'HTTPS / TCP':'TCP'],['Source IP',src],['Destination IP',dst],['Ports',ports]]
  if(returning&&!proxy)fields.push(...(option===2?[['Ingress','Clean IN'],['Policy','PBR · '+host],['Next hop','192.0.2.1 · Core']]:option?[['Outer source','203.0.113.5'],['Outer destination','203.0.113.6'],['IP protocol','47 · GRE']]:[['Ingress dst MAC','02:00:00:00:00:01'],['Egress dst MAC','02:00:00:00:00:02']]))
  else fields.push(['Path',reply?'RETURN':proxy?returning?'UPSTREAM':'VIP':active?'SCRUB':'DIRECT'])
  $('packet').innerHTML=fields.map(([k,v],i)=>'<div><small>'+k+'</small><code style="color:var(--'+(returning&&(proxy?i>0:i>=4)?'blue':'ink')+')">'+v+'</code></div>').join('')
@@ -138,11 +138,11 @@ function draw({proxy,dyn,active,attack,filtering,reply,returning}){
  const router='<g stroke="'+color+'" stroke-width="1.8" fill="var(--panel)" stroke-linejoin="round"><path d="M-41 -9 0 -29 41 -9V11L0 31 -41 11Z"/><path d="M-41 -9 0 11 41 -9M0 11V31M-33 2l22 11M-33 8l22 11"/><path fill="'+color+'" opacity=".15" d="M0 11 41 -9V11L0 31Z"/><path fill="none" stroke-width="2.8" d="M-20 -9H20m-6 -5 7 5-7 5M-14 -14l-7 5 7 5M0 -20V2"/></g>'
  const drop='<circle r="26" stroke="'+color+'" stroke-width="2" fill="var(--panel)"/><path stroke="'+color+'" stroke-width="3" d="M-10 -10L10 10M-10 10L10 -10"/>'
  const graphic=[monitor(color),router,appliance(color,filtering),rack(color),proxy?rack(color):monitor(color),drop][icon]
- nodes+='<g transform="translate('+x+' '+y+')"><g transform="scale(.9)">'+graphic+'</g><text y="56" font-size="16" font-weight="600" text-anchor="middle" fill="var(--ink)">'+t(label)+'</text></g>'
+ nodes+='<g transform="translate('+x+' '+y+')"><g transform="scale(.9)">'+graphic+'</g><text x="'+(!proxy&&icon===3?-18:0)+'" y="56" font-size="16" font-weight="600" text-anchor="middle" fill="var(--ink)">'+(!proxy&&icon===3&&en?'<tspan x="-18">Protected</tspan><tspan x="-18" dy="1.1em">server</tspan>':t(label))+'</text></g>'
  }
  node(72,104,'正常客户端|Client',0,0)
  node(72,270,'攻击者|Attacker',0,1)
- node(705,104,proxy?'源站|Origin':'DNS',3)
+ node(705,104,proxy?'源站|Origin':'受保护服务器|Protected server',3)
  if(proxy){
  node(385,104,'高防 IP|Proxy',2)
  node(530,270,'DNS 解析|DNS',4,3)
