@@ -11,21 +11,21 @@ const lessons = [
  formula:'未完成 SYN/s × 平均等待 4 秒，另加 100 个正常半连接。|Pending SYN/s × 4 seconds of waiting plus 100 legitimate half-open connections.'
 },
 {
- name:'TCP Connection Flood', layer:4, packet:'TCP · ESTABLISHED', normal:'SYN → SYN/ACK → ACK',
- target:'已建立连接容量|Established connection capacity', method:'并发配额与空闲回收|Connection quotas and idle expiry',
- cause:'会话完成三次握手后，仍会占用套接字、文件描述符和连接跟踪条目。并发需求过高时，合法连接可能被拒绝。|Completed handshakes still consume sockets, file descriptors and tracking entries. Excess concurrency can deny legitimate connections.',
- check:'握手仍能完成，但已建立连接数、空闲连接占比或套接字占用异常上升|Handshakes still complete while established sessions, idle share or socket usage rise',
- action:'在接入层限制新建速率和并发数，为正常业务预留连接预算，并按服务回收空闲会话。同步监测代理与源站的占用。|At ingress, cap new connections and concurrent sessions, reserve service capacity and expire idle sessions by service. Monitor both proxy and origin.',
+ name:'TCP Connection Flood', layer:4, packet:'TCP ACK', normal:'SYN → SYN/ACK → ACK',
+ target:'已建立连接容量|Established connection capacity', method:'并发配额与空闲回收|Quotas and idle expiry',
+ cause:'会话完成三次握手后，仍会占用套接字、文件描述符和连接跟踪条目。并发需求过高时，合法连接可能被拒绝。|Established connections can exhaust sockets and tracking state.',
+ check:'握手仍能完成，但已建立连接数、空闲连接占比或套接字占用异常上升|Established or idle sessions surge',
+ action:'在接入层限制新建速率和并发数，为正常业务预留连接预算，并按服务回收空闲会话。同步监测代理与源站的占用。|Limit arrivals and concurrency. Reserve capacity and expire idle sessions by service.',
  limit:'SYN Cookie 保护半连接队列。已通过握手的连接仍需单独治理。共享 NAT 可能集中大量正常连接，长连接业务需要独立超时策略。|SYN cookies protect the half-open queue. Completed sessions require separate limits. Shared NAT can aggregate legitimate clients, and long-lived services need separate timeout policies.',
  unit:'conn/s', scale:10, capacity:12000, cost:30, base:1500, pass:.20,
  formula:'并发需求约为准入新建速率 × 平均驻留时间。演示使用 30 秒和 1,500 条正常连接，80% 过滤率为示例参数，空闲回收未单独建模。|Concurrent demand is approximated by admitted connections per second × mean residence time. The model assumes 30 seconds, 1,500 baseline connections and 80% filtering. Idle eviction is not modeled separately.'
 },
 {
- name:'ACK Flood', layer:4, ref:'4.4.2', packet:'TCP ACK · :443', normal:'ACK · ESTABLISHED',
+ name:'ACK Flood', layer:4, ref:'4.4.2', packet:'TCP ACK · :443', normal:'TCP ACK',
  target:'状态查找|State lookups', method:'会话状态校验|State validation',
  cause:'大量 ACK 找不到对应连接，反复查表与异常处理占用 CPU。|Unmatched ACKs consume CPU on lookups and exception handling.',
  check:'无会话 ACK 比例升高|Rising unmatched ACK share',
- action:'在上游按五元组匹配已建立的会话，保留有效流量，限制无状态匹配的 ACK。|Match established flows by five-tuple upstream and limit unmatched ACKs.',
+ action:'双向状态可见时，按五元组查找连接，再结合方向、状态、序列号和确认号窗口判断。对异常流量限速。|With two-way visibility, check flow state, direction, sequence and ACK validity. Police anomalies.',
  limit:'非对称路由可能让设备看不到握手，需要同步状态或退回限速。|Asymmetric paths can hide handshakes. Synchronize state or fall back to rate limits.',
  unit:'pps',scale:5000,capacity:200000,cost:1,base:30000,pass:.06,
  formula:'每包查表一次，正常流量每秒查表 30,000 次。|One lookup per packet plus 30,000 legitimate lookups/s.'
@@ -51,11 +51,11 @@ const lessons = [
  formula:'每次查询计一个处理单位，正常负载为 8,000 QPS。|One unit per query plus 8,000 ordinary queries/s.'
 },
 {
- name:'DNS Reflection',layer:4,ref:'2.4.3',packet:'UDP :53 · QR=1',normal:'DNS · matched ID',
+ name:'DNS Reflection',layer:4,ref:'2.4.3',packet:'UDP :53 · QR=1',normal:'DNS · matched reply',
  target:'回包带宽|Reply bandwidth',method:'响应关联|Reply matching',reflect:true,
  cause:'反射器把较大的 DNS 应答送到被冒用地址的主机。受害者没有发出这些查询，入口却被占满。|Resolvers send large replies to a spoofed address. Unsolicited responses fill the victim’s link.',
  check:'应答激增且缺少对应查询|Replies without matching queries',
- action:'在上游关联查询与应答的地址、端口、事务 ID 和问题区，限制无法匹配的应答。|Match addresses, ports, transaction IDs and questions upstream. Limit unmatched replies.',
+ action:'QR=1 仅表示应答。关联查询与应答的地址、端口、事务 ID 和问题区，限制无法匹配的应答。|Match addresses, ports, transaction IDs and questions upstream. Limit unmatched replies.',
  limit:'需要双向可见。链路已经拥塞时，本地丢包无法恢复上游带宽。|Both directions must be visible. Local drops cannot recover upstream capacity.',
  unit:'pps',scale:2000,capacity:1000,cost:.0112,base:120,pass:.04,
  formula:'每份应答 1,400 字节，另加正常 120 Mbit/s。输入已是反射后的速率。|1,400 bytes per reply plus 120 Mbit/s. Input is measured after reflection.'
@@ -112,13 +112,24 @@ const lessons = [
   "origin": "VLAN / 网关|VLAN / gateway"
 },
 {
-  "name": "DHCP Flood",
+  "name": "DHCP Flood", "layer":7, "packet":"DHCPDISCOVER", "normal":"DHCP · DORA",
+ "target":"报文处理能力|Packet processing", "method":"入口请求限速|Port policing",
+ "cause":"大量请求消耗 DHCP 服务的报文处理预算，即使没有成功分配地址也可能过载。|Packet processing can saturate before any new leases are granted.",
+ "check":"每端口报文速率与服务延迟|Per-port packet rate and latency",
+ "action":"接入交换机按端口限制超额请求。服务器应答仅允许来自可信上行口。|Police requests per access port and accept server replies only from trusted uplinks.",
+ "limit":"演示同一广播域内首次分配。尚未获得地址的客户端以 0.0.0.0 为源，交换机透明转发。|Initial allocation within a LAN. The client starts with source 0.0.0.0. Switch hops are omitted.",
+ "unit":"pps","scale":150,"capacity":6000,"cost":1,"base":450,"pass":0.1,
+ "formula":"每秒请求数加 450 pps 正常负载，不等于租约数。|Requests per second plus 450 pps baseline. No lease count is inferred.",
+ "edge":"接入交换机|Access switch","origin":"DHCP 服务器|DHCP server"
+},
+{
+ "name":"DHCP Starvation",
   "layer": 7,
-  "packet": "DHCP · UDP",
+  "packet": "DHCPREQUEST",
   "normal": "DISCOVER → OFFER → REQUEST → ACK",
   "target": "租约池|Lease pool",
   "method": "接入限速与 DHCP Snooping|Access policing and DHCP Snooping",
-  "cause": "请求风暴可压垮 DHCP 服务，成功分配的大量租约还会耗尽地址池。|Request floods can overload DHCP and excessive successful leases can exhaust the pool.",
+  "cause": "大量已分配且未到期的租约占满地址池，新客户端无法获得地址。|Request floods can overload DHCP and excessive successful leases can exhaust the pool.",
   "check": "观察每端口请求速率、分配速率和地址池利用率。|Monitor per-port requests, allocations and pool utilization.",
   "action": "在交换机不可信端口限制 DHCP 请求，并用 Snooping 的信任边界阻断未授权服务器应答。|Police requests on untrusted ports and use DHCP Snooping trust boundaries to block unauthorized server replies.",
   "limit": "Snooping 的信任边界本身不能阻止租约耗尽。共享端口需按业务确定配额。|Snooping trust alone cannot prevent lease exhaustion. Size quotas for shared ports.",
@@ -128,7 +139,7 @@ const lessons = [
   "cost": 30,
   "base": 150,
   "pass": 0.1,
-  "formula": "以成功租约分配速率乘以 30 秒教学驻留时间估算并发占用，另有 150 条基线租约。|Estimate occupancy from lease allocations per second times an illustrative 30-second residence, plus 150 baseline leases.",
+  "formula": "按有效租约需求速率 × 30 秒示例租期加 150 条基线估算需求。实际占用不超过 1024，已有租约不会立即释放。|Estimate occupancy from lease demand per second times an illustrative 30-second residence, plus 150 baseline leases.",
   "edge": "接入交换机|Access switch",
   "origin": "DHCP 服务器|DHCP server"
 },
@@ -161,7 +172,7 @@ const lessons = [
   "cause": "QUIC 初始握手流量增多时，边缘节点可能消耗更多 CPU 和连接状态。|A surge of QUIC Initial traffic can consume edge CPU and connection state.",
   "check": "观察 Initial 速率、握手完成率和握手资源占用。|Track Initial rates, handshake completion and handshake resource use.",
   "action": "在 QUIC 终止点按需使用 Retry 验证地址可达性，并对新握手和待完成状态分别设上限。|At the QUIC endpoint, use Retry as needed for address validation and cap new handshakes and pending state.",
-  "limit": "地址验证后仍需限速。RFC 9000 的三倍抗放大限制约束未验证地址的发送量。|Keep rate limits after validation. RFC 9000 limits bytes sent to unvalidated addresses to three times bytes received.",
+  "limit": "地址验证后仍需限速。地址验证前，服务端向该地址发送的字节数不得超过从该地址接收字节数的三倍。|Keep rate limits after validation. RFC 9000 limits bytes sent to unvalidated addresses to three times bytes received.",
   "unit": "Initial/s",
   "scale": 50,
   "capacity": 1500,
@@ -173,8 +184,8 @@ const lessons = [
 {
   "name": "GTP Flood (GTP-U)",
   "layer": 4,
-  "layerNote": "UDP 承载的用户面隧道|User-plane tunnel over UDP",
-  "packet": "GTP-U · G-PDU",
+  "layerNote": "按 UDP 承载分组，非传输协议|User-plane tunnel over UDP",
+  "packet": "G-PDU · UDP 2152",
   "normal": "Authorized GTP-U tunnel",
   "edge": "用户面防护网关|User-plane security gateway",
   "origin": "用户面功能 UPF|UPF",
@@ -182,7 +193,7 @@ const lessons = [
   "method": "对端与隧道校验|Peer and tunnel validation",
   "cause": "异常 GTP-U 流量占用隧道网关的收包、解析和状态查找预算，正常用户面的吞吐随之下降。|Excess GTP-U consumes ingress, parsing and lookup capacity, reducing legitimate user-plane throughput.",
   "check": "观察每对端的 GTP-U 速率、未知隧道比例和网关丢包。|Track GTP-U rates per peer, unknown tunnel ratios and gateway drops.",
-  "action": "在用户面边界只允许受信对端，将接收端地址与 TEID 关联到有效会话，再按对端或隧道限速。|At the user-plane boundary, allow trusted peers, bind receiver address and TEID to active session state, then police by peer or tunnel.",
+  "action": "在用户面边界只允许受信对端，将接收端地址与 TEID 关联到有效会话，再按对端或隧道限速。|Check trusted peers and receiver IP + TEID bindings. Police by peer or tunnel.",
   "limit": "切换和重选路径时及时更新隧道状态。只有报文可见、缺少可信会话状态时，可先按对端限速并监测异常。|Keep tunnel state current during mobility and path changes. Without trusted session state, start with peer policing and monitor anomalies.",
   "unit": "pps",
   "scale": 3000,
@@ -190,7 +201,7 @@ const lessons = [
   "cost": 1,
   "base": 15000,
   "pass": 0.15,
-  "formula": "用准入后的 GTP-U 包速率加上 15,000 pps 正常基线估算需求。示例过滤率用于教学。|Estimate demand from admitted GTP-U packet rate plus a 15,000 pps baseline. The filtering ratio is illustrative."
+  "formula": "外层 IP / UDP / GTP-U（TEID）/ 内层用户报文。用准入后的 GTP-U 包速率加上 15,000 pps 正常基线估算需求。示例过滤率用于教学。|Estimate demand from admitted GTP-U packet rate plus a 15,000 pps baseline. The filtering ratio is illustrative."
 }
 ];
 

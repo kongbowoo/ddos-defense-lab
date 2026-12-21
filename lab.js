@@ -57,17 +57,16 @@ function render(){
  text('protect',enabled?'● 自动防护 开|● Auto ON':'○ 自动防护 关|○ Auto OFF');
  el('protect').className=enabled?'':'off';
  el('protect').setAttribute('aria-pressed',enabled);
- const names=[t('正常用户|Client'),l.reflect?t('反射端|Reflector'):t('攻击源|Sources'),t(l.edge||'Anti-DDoS'),t(l.origin||'业务服务器|Origin')];
  const rows=[
-   [0,3,l.normal,'正常基线|Baseline'],
-   [1,2,l.packet,'流量上升|Ramp'],
-   [2,3,t(l.target)+t(' · 峰值| · Peak'),'峰值负载|Peak'],
-   [1,2,t(l.check),'异常检测|Detection'],
-   [1,2,enabled?t(l.method):t('记录异常|Log only'),enabled?'执行防护|Filter':'观察模式|Observe'],
-   [2,3,t('剩余异常流量|Residual')+' '+fmt(sampleLesson(l,5,intensity,enabled).passed)+' '+l.unit,'效果验证|Verify']
+   [t(l.target),'正常基线|Baseline'],
+   [l.packet,'流量上升|Ramp'],
+   [t(l.target)+t(' · 峰值| · Peak'),'峰值负载|Peak'],
+   [t('对比基线 · |Baseline · ')+l.unit,'异常检测|Detection'],
+   [enabled?t(l.method):t('记录异常|Log only'),enabled?'执行防护|Filter':'观察模式|Observe'],
+   [t('剩余异常流量|Residual')+' '+fmt(sampleLesson(l,5,intensity,enabled).passed)+' '+l.unit,'效果验证|Verify']
  ];
- el('drawing').innerHTML=`<svg viewBox="0 0 760 360" role="img" aria-label="${l.name} ${t(rows[step][3])}" text-anchor="middle" fill="var(--ink)" font-size="16">${view?sequence(exchanges(l,enabled,t),step,names,t):topology(l,m,t,!!timer,parseFloat(el('speed').value))}</svg>`;
- el('legend').innerHTML=view?t('代表性交互 · × 表示丢弃 · 省略中间跳点|Selected exchanges · × drop · intermediate hops omitted'):
+ el('drawing').innerHTML=`<svg viewBox="0 0 760 360" role="img" aria-label="${l.name} ${t(rows[step][1])}" text-anchor="middle" fill="var(--ink)" font-size="16">${view?sequence(protocol(l,step,enabled),t):topology(l,m,t,!!timer,parseFloat(el('speed').value))}</svg>`;
+ el('legend').innerHTML=view?t(rows[step][1])+' · '+t('箭头为报文，方框为本地动作，省略透明转发|Packets and local actions · transparent hops omitted'):
    ['正常请求|Normal','异常流量|Attack','业务转发|Service'].map((s,i)=>`<span>${dot(['blue','red','green'][i])} ${t(s)}</span>`).join('');
  el('meters').innerHTML=[
    [t('异常输入|Attack')+' · '+l.unit,fmt(m.rate),'red'],
@@ -80,27 +79,27 @@ function render(){
    t('正常业务使用部分容量，观察下方的需求占比。|Normal traffic consumes part of the available capacity.'),
    t('异常流量升至设定峰值的 35%，此时只观察。|Attack traffic rises to 35% of peak. No filtering yet.'),
    t(l.target)+(m.load>100?t('需求超过容量，正常业务受挤压。| demand exceeds capacity.'):t('仍有足够的处理容量。| demand fits within capacity.')),
-   t(l.check)+t('。这是预设检测信号，需结合正常基线复核。|. This scripted signal needs baseline validation.'),
+   t(l.check).replace(/[。.]+$/,'')+t('。需结合基线复核。|. Check the baseline.'),
    enabled?t(l.action):t('只记录异常，所有流量继续转发。|Observe only. All traffic passes.'),
    t('同等输入下，业务满足率从 |At equal input, service goes from ')+sampleLesson(l,2,intensity,false).served+'% → '+m.served+'%。'.replace('。',en?'.':'。')
  ];
  el('detail').innerHTML=`<h1>${l.name}</h1><small>L${l.layer}${l.ref ? ` · § ${l.ref}` : ""} · ${t(l.target)}${l.layerNote ? " · " + t(l.layerNote) : ""}</small>
  <p>${t(l.cause)}</p>
  <b class="green">${t('防御原理|DEFENSE')} · ${t(l.method)}</b><p>${t(l.action)}</p>
- <b class="blue">0${step+1} / 06　${t(rows[step][3])}</b><p aria-live="polite">${step===4&&enabled?t('上游过滤 |Upstream filters ')+fmt(m.blocked)+' '+l.unit:explanations[step]}</p>
+ <b class="blue">0${step+1} / 06　${t(rows[step][1])}</b><p aria-live="polite">${step===4&&enabled?t('上游过滤 |Upstream filters ')+fmt(m.blocked)+' '+l.unit:explanations[step]}</p>
  <label for="level">${t('攻击峰值|Peak rate')} <b>${fmt(intensity*l.scale)} ${l.unit}</b></label>
  <input type="range" id="level" min="5" max="100" step="5" value="${intensity}">
  <button id="read">${t('模型假设与防护边界|Model & limitations')}</button>`;
  el('level').onchange=e=>{intensity=+e.target.value;render();el('level').focus()};
  el('level').oninput=e=>{el('detail').querySelector('label b').textContent=fmt(+e.target.value*l.scale)+' '+l.unit};
  el('read').onclick=()=>{stop();render();document.querySelector('dialog').showModal()};
- el('notes').innerHTML=`<h1>${l.name}</h1><p>${t(l.limit)}</p>
+ el('notes').innerHTML=`<h1>${l.name}</h1>${standards(l.name)}<p>${t(l.limit)}</p>
  ${defenseNotes[l.name] ? `<p>${t(defenseNotes[l.name])}</p><a href="https://cshihong.github.io/2019/05/14/%E5%BA%94%E7%94%A8%E5%B1%82-DNS-HTTP-HTTPS-%E6%94%BB%E5%87%BB%E4%B8%8E%E9%98%B2%E5%BE%A1%E5%8E%9F%E7%90%86/" target="_blank" rel="noopener">${t("应用层防御参考|Application-layer defense reference")}</a>` : ""}
  <b>${t('教学模型 · 仅本地计算|Local illustrative model')}</b>
  <p>${t(l.formula)} ${t('容量|Capacity')} = ${fmt(l.capacity)}. ${t('第 5 步起开启防护时，假设过滤率为 |With protection enabled from step 5, assumed filtering is ')}${Math.round(100*(1-l.pass))}%.</p>
  <p>${t('每步是独立稳态估计。按比例分配容量，业务满足率取容量除以需求，上限为 100%。忽略误伤、排队历史和设备开销。检测事件按脚本触发，参数不代表厂商实测。|Independent steady states. Served = capacity / demand, capped at 100%, with proportional sharing. Ignores false positives, queue history and overhead. Detection is scripted. No vendor benchmarks.')}</p>
  ${l.ref ? `<a href="https://www.sanmin.com.tw/product/index/006902208" target="_blank" rel="noopener">《华为Anti-DDoS技术漫谈》§ ${l.ref}</a>` : ""}
- <a href="dashboard.html?v=unified2">${t('流量报表|Traffic report')}</a>`;
+ <a href="dashboard.html?v=protocol4">${t('流量报表|Traffic report')}</a>`;
  text('timeline','事件回放|EVENTS');
  el('counter').textContent='0'+(step+1)+' / 06';
  text('play',timer?'Ⅱ 暂停|Ⅱ Pause':step===5?'▶ 重播|▶ Replay':'▶ 播放|▶ Play');
@@ -109,8 +108,8 @@ function render(){
  el('back').title=t('上一步|Previous');el('reset').title=t('回到基线|Reset');
  el('progress').style.width=(step+1)*100/6+'%';
  const cells=items=>items.map(v=>`<span>${v}</span>`).join('');
- el('events').innerHTML='<div class="event head">'+cells(['#','阶段|Stage','源|Source','目的|Destination','报文 / 事件|Packet / event','满足率|Served'].map(t))+'</div>'+
- rows.map(([a,b,label,phase],i)=>`<button class="event ${i===step?'current':''}">${cells(['0'+(i+1),t(phase),names[a],names[b],label,sampleLesson(l,i,intensity,enabled).served+'%'])}</button>`).join('');
+ el('events').innerHTML='<div class="event head">'+cells(['#','阶段|Stage','异常输入|Anomalous','过滤|Filtered','观测 / 动作|Observation','满足率|Served'].map(t))+'</div>'+
+ rows.map(([label,phase],i)=>`<button class="event ${i===step?'current':''}">${cells(['0'+(i+1),t(phase),fmt(sampleLesson(l,i,intensity,enabled).rate)+' '+l.unit,fmt(sampleLesson(l,i,intensity,enabled).blocked)+' '+l.unit,label,sampleLesson(l,i,intensity,enabled).served+'%'])}</button>`).join('');
  el('events').querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>jump(i));
 }
 el('play').onclick=play;

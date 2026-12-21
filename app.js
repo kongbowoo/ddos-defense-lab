@@ -1,3 +1,35 @@
+// Equivalent ingress bytes per simulated event, not packet captures.
+const profiles={
+ 'SYN Flood':[64,4,4000000,'半连接','Half-open'],
+ 'TCP Connection Flood':[1600,30,2500000,'并发连接','Sessions'],
+ 'UDP Flood':[800,1,1000000,'pps','pps'],
+ 'HTTP Flood':[2000,1,80000,'RPS','RPS'],
+ 'HTTPS Flood':[4500,1,30000,'TLS 握手/s','TLS/s'],
+ 'DNS Flood':[100,1,1500000,'QPS','QPS'],
+ 'DNS Random Subdomain':[100,.9,500000,'未命中/s','Miss/s'],
+ 'QUIC Flood':[1250,1,120000,'Initial/s','Initial/s']
+}
+function estimate(scenario,ingress,attack,detected,q){
+ const [bytes,multiplier,budget]=profiles[scenario]
+ const normal=ingress-attack
+ const policy=q.get('policy'),filter=detected&&q.get('enabled')==='true'&&policy!=='observe'
+ const ratio=!filter?0:policy==='limit'?Math.max(0,1-Number(q.get('threshold'))/attack):Number(q.get('detection'))/100
+ const falseRate=filter?Number(q.get('falseRate'))/100:0
+ const blocked=attack*ratio,residual=attack-blocked,falseDrop=normal*falseRate
+ const forwarded=normal-falseDrop+residual
+ const attackEvents=residual*1e9/(8*bytes)
+ const link=Number(q.get('link')),scrub=Number(q.get('scrub'))
+ const demand=budget*.2*(1-falseRate)+attackEvents*multiplier
+ const delivery=(1-falseRate)*Math.min(1,scrub/ingress,link/forwarded,budget/demand)
+ return {ingress,attack,detected,normal,blocked,residual,falseDrop,falseRate,forwarded,delivery,demand,budget,attackEvents,bytes}
+}
+function modelInfo(x){
+ const [bytes,factor,budget,cn,eng]=profiles[x.scenario]
+ const unit=tr(cn,eng)
+ $('resource').textContent=unit+' · '+Math.round(x.demand).toLocaleString('en-US')+' / '+budget.toLocaleString('en-US')
+ $('assumptions').textContent=tr('每事件折算 ','Equivalent ')+bytes+tr(' B。残余攻击事件率 × ',' B/event. Residual event rate × ')+factor+
+ tr('，加正常基线（预算的 20%，扣除误杀）。系数表示驻留秒数、未命中率或单位成本。通过率按清洗、链路与服务中最紧的容量比例估算。转发量为容量约束前的需求。',' plus a 20% normal baseline adjusted for false drops. Factor = residence seconds, miss fraction or unit cost. Delivery uses the tightest capacity ratio. Forwarded is offered load before capacity limits.')
+}
 const $=id=>document.getElementById(id)
 const samples=[],events=[]
 let en=false,running=false,last=null,busy=false
@@ -98,6 +130,7 @@ function render(){
  $('csv').disabled=!x
  $('coverage').textContent=tr('模拟数据 · ','Simulated · ')+rows.length+tr(' 个样本',' samples')
  if(!x){for(const id of ['metrics','chart','stack','parts','stats'])$(id).replaceChildren();return}
+ modelInfo(x)
  const sorted=rows.map(r=>r.ingress).sort((a,b)=>a-b)
  const mean=k=>rows.reduce((sum,r)=>sum+r[k],0)/rows.length
  const attack=mean('attack'),blocked=mean('blocked')
@@ -107,7 +140,7 @@ function render(){
  [tr('转发流量','Forwarded'),fmt(x.forwarded),'Gbps',tr('残余攻击 ','Residual ')+fmt(x.residual)+' Gbps','green'],
  [tr('业务通过率','Delivery'),pct(x.delivery),'',tr('当前拦截率 ','Mitigation ')+(x.attack?pct(x.blocked/x.attack):'—'),'green']]
  $('metrics').innerHTML=cards.map(([label,value,unit,sub,color])=>'<section style="--tone:var(--'+color+')"><small>'+label+'</small><div class="metric">'+value+' <span>'+unit+'</span></div><small>'+sub+'</small></section>').join('')
- const parts=[[tr('正常业务','Normal'),x.normal,'green'],[tr('已拦截','Blocked'),x.blocked,'blue'],[tr('残余攻击','Residual'),x.residual,'red']]
+ const parts=[[tr('正常放行','Allowed'),x.normal-x.falseDrop,'green'],[tr('已拦截','Blocked'),x.blocked,'blue'],[tr('残余攻击','Residual'),x.residual,'red'],[tr('误杀','False drop'),x.falseDrop,'sub']]
  $('stack').innerHTML=parts.map(([,v,k])=>'<div style="width:'+v/x.ingress*100+'%;background:var(--'+k+')"></div>').join('')
  $('parts').innerHTML=parts.map(([name,v,k])=>'<div><span style="color:var(--'+k+')">■</span> '+name+'<code>'+fmt(v)+' Gbps</code><code>'+pct(v/x.ingress)+'</code></div>').join('')
  const stats=[[tr('入口平均','Mean'),fmt(mean('ingress'))+' Gbps'],[tr('入口峰值','Peak'),fmt(sorted.at(-1))+' Gbps'],['P95',fmt(sorted[Math.ceil(rows.length*.95)-1])+' Gbps'],[tr('攻击拦截率','Mitigation'),attack?pct(blocked/attack):'—']]
@@ -121,13 +154,14 @@ $('range').onchange=render
 $('rate').oninput=()=>$('rv').value=$('rate').value
 $('threshold').oninput=()=>$('tv').value=$('threshold').value
 for(const id of ['scenario','policy','enabled','threshold','rate'])$(id).onchange=()=>{
+ if(id==='scenario'){samples.length=0;render();tick()}
  const value=id==='enabled'?($(id).checked?'ON':'OFF'):$(id).value
  log('更新'+({scenario:'场景',policy:'策略',enabled:'防护',threshold:'阈值',rate:'强度'})[id]+' · '+value,'Changed '+id+' · '+value)
 }
 $('csv').onclick=()=>{
  const rows=windowRows()
- const fields=['timestamp_utc','scenario','policy','enabled','intensity_Gbps','threshold_Gbps','ingress_Gbps','normal_Gbps','attack_Gbps','blocked_Gbps','residual_Gbps','forwarded_Gbps','delivery_pct','detected']
- const data=rows.map(r=>[new Date(r.time).toISOString(),r.scenario,r.policy,r.enabled,r.intensity,r.threshold,r.ingress,r.normal,r.attack,r.blocked,r.residual,r.forwarded,r.delivery*100,r.detected])
+ const fields=['timestamp_utc','scenario','policy','enabled','intensity_Gbps','threshold_Gbps','ingress_Gbps','normal_Gbps','attack_Gbps','blocked_Gbps','residual_Gbps','forwarded_Gbps','delivery_pct','detected','false_drop_Gbps','false_drop_pct','events_per_s','resource_demand','resource_budget','scrubber_Gbps','link_Gbps','assumed_detection_pct']
+ const data=rows.map(r=>[new Date(r.time).toISOString(),r.scenario,r.policy,r.enabled,r.intensity,r.threshold,r.ingress,r.normal,r.attack,r.blocked,r.residual,r.forwarded,r.delivery*100,r.detected,r.falseDrop,r.falseRate*100,r.attackEvents,r.demand,r.budget,r.scrub,r.link,r.detection])
  const file=new Blob([[fields,...data].map(row=>row.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})
  const link=document.createElement('a')
  link.href=URL.createObjectURL(file)
@@ -140,18 +174,14 @@ async function tick(){
  busy=true
  try{
  const scenario=$('scenario').value
- const q=new URLSearchParams({intensity:running?$('rate').value:0,threshold:$('threshold').value,enabled:$('enabled').checked,policy:$('policy').value});
+ const q=new URLSearchParams({detection:$('detection').value,falseRate:$('falseRate').value,link:$('link').value,scrub:$('scrub').value,intensity:running?$('rate').value:0,threshold:$('threshold').value,enabled:$('enabled').checked,policy:$('policy').value});
 const normal = 1.2 + Math.random() * 0.5;
 const attack = Number(q.get('intensity')) * (0.85 + Math.random() * 0.3);
 const detected = attack > Number(q.get('threshold'));
-const ratios = {adaptive: 0.95, limit: 0.7, observe: 0};
-const ratio = detected && q.get('enabled') === 'true' ? ratios[q.get('policy')] : 0;
-const forwarded = normal + attack * (1 - ratio);
-const x = {attack, detected, ratio, forwarded, ingress: normal + attack,
-           delivery: Math.min(1, 5 / forwarded)};
+const x={ingress:normal+attack,attack,detected};
 
- const blocked=x.attack*x.ratio
- samples.push({...x,...Object.fromEntries(q),scenario,time:Date.now(),blocked,normal:x.ingress-x.attack,residual:x.attack-blocked})
+ if(scenario!==$('scenario').value)return
+ samples.push({...Object.fromEntries(q),...estimate(scenario,x.ingress,x.attack,x.detected,q),scenario,time:Date.now()})
  while(samples[0].time<Date.now()-900000)samples.shift()
  if(last!==x.detected){log(x.detected?'检测到异常':'正常监控',x.detected?'Anomaly detected':'Normal traffic');last=x.detected}
  render()
@@ -159,4 +189,5 @@ const x = {attack, detected, ratio, forwarded, ingress: normal + attack,
  finally{busy=false}
 }
 new ResizeObserver(()=>{const rows=windowRows();if(rows.length)chart(rows)}).observe($('chart'))
+$('settings').onclick=()=>$('assume').showModal()
 labels();tick();setInterval(tick,1000)
