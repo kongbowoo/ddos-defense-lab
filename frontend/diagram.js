@@ -86,75 +86,123 @@ function topology(l,m,t,playing,speed) {
    <path d="M-6-4 0 1 6-4" stroke="white" fill="none"/></g>`).join('')}`;
  }
  const gateway=appliance(shield,m.filtering);
+ const dhcp=l.name.startsWith('DHCP'),arp=l.name==='ARP Flood',gtp=l.name.startsWith('GTP')
+ const client=gtp?t('接入节点|gNB'):t('正常用户|User')
+ if(l.reflect||arp){
+  const src=arp?t('异常终端|LAN source'):t('异常请求源|Source')
+  const peer=arp?t('其他主机|Peer'):t('反射服务器|Reflector')
+  return '<style>@keyframes travel{from{offset-distance:0%}to{offset-distance:100%}}</style>'+
+   wire('M116 78H325L423 153',blue,3)+
+   (m.rate?wire(arp?'M100 205L176 165H425':'M117 240H216',red,3):'')+
+   (m.rate&&!arp?wire('M306 240H360L425 184',red,4):'')+
+   wire('M510 155H636',green,2)+
+   (m.passed?wire('M510 178H636',red,2):'')+
+   (arp?wire('M427 180L299 242',green,2):'')+
+   node(74,57,clientUser(blue),client,arp?'VLAN 10':'Client',blue)+
+   node(74,238,botnet(red),src,arp?'VLAN 10':t('异常请求|Request'),red)+
+   node(260,242,arp?monitor(blue):rack(red),peer,arp?'VLAN 10':t('反射应答|Reply'),arp?blue:red)+
+   node(468,148,gateway,t(l.edge||'Anti-DDoS'),arp?'VLAN 10':t('应答关联|Match'),shield)+
+   node(682,148,rack(blue),arp?t('网关|Gateway'):t('受保护端|Victim'),arp?'VLAN 10':'203.0.113.8',blue)
+ }
  return `<style>@keyframes travel{to{offset-distance:100%}from{offset-distance:0%}}@media(prefers-reduced-motion:reduce){g{animation:none!important}}</style>
  ${wire('M130 81 H230 Q250 81 264 96 L325 161 Q337 173 350 173',blue,3)}
  ${m.rate?wire('M130 267 H238 Q254 267 268 253 L327 199 Q337 190 350 190',red,m.rate/l.scale>40?8:4):''}
  ${wire('M436 173 H643',green,3)}
  ${m.passed?wire('M436 192 H643',red,m.filtering?1:5):''}
- ${node(82,65,clientUser(blue),t('正常用户|User'),'192.0.2.10',blue)}
- ${node(82,252,l.reflect?[-26,25,0].map((x,i)=>`<g transform="translate(${x} ${i===2?6:-16}) scale(.62)">${rack(red)}</g>`).join(''):botnet(red),l.reflect?t('反射服务器|Reflectors'):t('僵尸网络|Botnet'),'198.51.100.0/24',red)}
+ ${node(82,65,gtp?rack(blue):clientUser(blue),client,dhcp?'0.0.0.0':gtp?'GTP-U':'192.0.2.10',blue)}
+ ${node(82,252,l.reflect?[-26,25,0].map((x,i)=>`<g transform="translate(${x} ${i===2?6:-16}) scale(.62)">${rack(red)}</g>`).join(''):botnet(red),l.reflect?t('反射服务器|Reflectors'):gtp?t('异常对端|Peer'):t('僵尸网络|Botnet'),dhcp?'0.0.0.0':gtp?'GTP-U':'198.51.100.0/24',red)}
  ${node(393,160,gateway,l.edge?t(l.edge):'Anti-DDoS',m.filtering?t('清洗中|FILTERING'):t('观察中|OBSERVING'),shield)}
  ${node(676,160,rack(m.load>100?red:blue),t(l.origin||'业务服务器|Origin'),'203.0.113.8',m.load>100?red:blue)}
  <text x="534" y="151" font-size="14" font-weight="bold" fill="var(--green)">${t('业务流量|Service')}</text>
  <text x="202" y="300" font-size="13" fill="var(--red)">${m.rate?l.packet:t('待机|Idle')}</text>
  <text x="534" y="219" font-size="13" fill="var(--red)">${m.passed?m.passed.toLocaleString('en-US')+' '+l.unit:''}</text>`;
 }
-function sequence(rows, step, names, t) {
- const lane = index => 153 + 173 * index;
- const tags = ['192.0.2.10','198.51.100.0/24','—','203.0.113.8'];
- const phases = ['基线|BASELINE','上升|RAMP','峰值|PEAK','检测|DETECT','处置|MITIGATE','验证|VERIFY'];
- const actors = names.map((name, index) => {
-   const x = lane(index);
-   return `<text x="${x}" y="20" font-size="15" font-weight="bold">${name}</text>
-   <text x="${x}" y="37" font-size="12" fill="var(--sub)">${tags[index]}</text>
-   <path d="M${x} 48V352" stroke="var(--edge)" stroke-dasharray="5 5"/>`;
- }).join('');
- const messages = rows.map(([from, to, label], index) => {
-   const x = lane(from), end = lane(to), y = 62 + index * 49;
-   const angle = Math.atan2(23, end - x) * 180 / Math.PI;
-   const active = index === step;
-   const colors = ['var(--blue)','var(--red)','var(--red)','var(--blue)','#805bbd','var(--green)'];
-   const color = colors[index];
-   const middle = (x + end) / 2;
-   return `<path d="M8 ${y-10}H752" stroke="var(--line)"/>
-   <text x="12" y="${y+5}" text-anchor="start" font-size="11" fill="${active?color:'var(--sub)'}">${index+1} · ${t(phases[index])}</text>
-   <g opacity="${index>step?.62:1}">
-   <path d="M${x} ${y}L${end} ${y+23}" stroke="${color}" stroke-width="${active?2.5:1.7}"/>
-   <path d="M${end} ${y+23}l-9 -4v8Z" fill="${color}" transform="rotate(${angle} ${end} ${y+23})"/>
-   <circle cx="${x}" cy="${y}" r="2.8" fill="${color}"/>
-   <text x="${middle}" y="${y+3}" font-size="13" font-weight="bold" fill="${color}" transform="rotate(${end>x?angle:angle-180} ${middle} ${y+3})">${label}</text></g>`;
- }).join('');
- return actors + messages;
+// Each trace is an independent example for the selected lifecycle phase.
+// A self-event is a local observation, never a packet on the wire.
+const sources={
+ 'SYN Flood':['9293#3.5','4987#3.6'],
+ 'TCP Connection Flood':['9293#3.5','9293#3.6'],
+ 'ACK Flood':['9293#3.10.7'],
+ 'UDP Flood':['768'],
+ 'DNS Request Flood':['1034#4.3.2','1035#4.1'],
+ 'DNS Reflection':['1035#4.1.1','5452#9.1'],
+ 'NTP Reflection':['5905#3'],
+ 'HTTP GET Flood':['9110#9.3.1','6585#4'],
+ 'HTTP POST Flood':['9110#9.3.3','9110#9.2.2'],
+ 'HTTPS Flood':['8446#2','6585#4'],
+ 'ARP Flood':['826'],
+ 'DHCP Flood':['2131#3.1'],
+ 'DHCP Starvation':['2131#4.3.1'],
+ 'QUIC Flood':['9000#8.1','9000#17.2.5'],
+ 'GTP Flood (GTP-U)':['GTP']
 }
-
-// Selected exchanges. The last two rows branch on the policy switch.
-function exchanges(l,enabled,t) {
- const normal=[0,3,l.normal], flood=[1,2,l.packet];
- const common=[normal,flood,[2,3,l.packet],[1,2,t('重复到达|Repeated arrivals')]];
- const trace={
-  'GTP Flood (GTP-U)':[normal,flood,[2,3,'GTP-U · G-PDU'],[3,2,t('对端速率与隧道状态异常|Peer rate and tunnel anomalies')]],
-  'TCP Connection Flood':[normal,[1,2,'SYN → SYN/ACK → ACK'],[2,3,'TCP · ESTABLISHED'],[3,2,t('已建立连接占用过高|Established sessions above budget')]],
-  'SYN Flood':[[0,3,'SYN → SYN/ACK → ACK'],[1,2,'SYN'],[2,3,'SYN'],[3,1,'SYN/ACK · '+t('未收到 ACK|No final ACK')]],
-  'ACK Flood':[normal,flood,[2,3,'ACK'],[1,2,t('无匹配连接|No matching flow')]],
-  'DNS Reflection':[normal,flood,[2,3,'QR=1'],[1,2,t('未匹配查询|No matching query')]],
-  'NTP Reflection':[normal,flood,[2,3,'NTP reply'],[1,2,t('未知授时源|Unknown peer')]]
- };
- const decision={
-  'GTP Flood (GTP-U)':[1,2,t('校验对端与隧道 · 超额过滤|Validate tunnel · police excess')],
-  'ARP Flood':[1,2,t('ARP 端口限速 ×|ARP policing ×')],
-  'DHCP Flood':[1,2,t('DHCP 请求限速 ×|DHCP policing ×')],
-  'HTTPS Flood':[2,1,'HTTP 429 · TLS'],
-  'QUIC Flood':[1,2,t('握手超预算 ×|Handshake budget ×')],
-  'TCP Connection Flood':[1,2,t('超出连接配额 ×|Over quota ×')],
-  'SYN Flood':[2,1,'SYN/ACK · Cookie'],
-  'ACK Flood':[1,2,'ACK × DROP'],
-  'UDP Flood':[1,2,'UDP × DROP'],
-  'DNS Request Flood':[1,2,'QPS > quota × DROP'],
-  'DNS Reflection':[1,2,'QR=1 × DROP'],
-  'HTTP GET Flood':[2,1,'HTTP 429'],
-  'HTTP POST Flood':[2,1,'HTTP 429'],
-  'NTP Reflection':[1,2,'NTP × DROP']
- };
- return [...(trace[l.name]||common),enabled?decision[l.name]:[1,2,l.packet],
- enabled?[2,3,l.name==='SYN Flood'?t('验证后新建 SYN|New SYN after ACK'):t('准入流量|Admitted traffic')]:[2,3,l.packet]];
+function standards(name){
+ return sources[name].map(key=>{
+  const [r,sec]=key.split('#')
+  const url=r==='GTP'?'https://www.etsi.org/deliver/etsi_ts/129200_129299/129281/17.05.00_60/ts_129281v170500p.pdf':
+   'https://www.rfc-editor.org/rfc/rfc'+r+'.html'+(sec?'#section-'+sec:'')
+  return '<a target="_blank" rel="noopener" href="'+url+'">'+(r==='GTP'?'3GPP TS 29.281 §5':'RFC '+r+(sec?' §'+sec:''))+'</a>'
+ }).join(' ')
+}
+function protocol(l,phase,enabled){
+ const name=l.name,base=phase===0||(phase===5&&enabled&&name!=='SYN Flood'&&name!=='QUIC Flood'),guard=!base&&enabled&&phase>=4
+ const user=base?'客户端|Client':'请求端|Peer'
+ const edge='防护设备|Edge', target='服务器|Server'
+ const flow=(actors,...rows)=>({actors,rows})
+ const tcp=[[0,2,'SYN'],[2,0,'SYN/ACK'],[0,2,'ACK'],[2,2,'ESTABLISHED']]
+ if(name==='SYN Flood'){
+  if(guard&&phase===4)return flow(['异常源|Source','SYN 代理|SYN proxy','源站|Origin'],[0,1,'SYN'],[1,0,'SYN/ACK · Cookie'],[1,1,'未收到 ACK|No final ACK'],[1,1,'不向源站建连|No upstream SYN'])
+  if(guard)return flow(['正常客户端|Client','SYN 代理|SYN proxy','源站|Origin'],
+   [0,1,'SYN'],[1,0,'SYN/ACK · Cookie'],[0,1,'ACK'],[1,1,'验证通过|Cookie valid'],
+   [1,2,'SYN'],[2,1,'SYN/ACK'],[1,2,'ACK'],[1,1,'双侧已建立|Both legs ready'])
+  return flow([user,edge,target],...(base?tcp:[[0,2,'SYN'],[2,0,'SYN/ACK'],[2,2,'SYN-RECEIVED'],[2,2,'未收到最终 ACK|Final ACK missing'],[2,2,'重试后超时|Timeout after retries']]))
+ }
+ if(name==='TCP Connection Flood'){
+  if(!guard)return flow([user,edge,target],...tcp,[2,2,base?'正常会话|Active session':'空闲连接累积|Idle sessions grow'])
+  return flow([user,'接入代理|Proxy',target],[0,1,'SYN'],[1,0,'SYN/ACK'],[0,1,'ACK'],[1,1,'ESTABLISHED'],[1,1,'超出并发预算|Over quota'],[1,0,'FIN/ACK'],[0,1,'ACK'],[1,1,'未建立回源连接|No upstream leg'])
+ }
+ if(name==='ACK Flood')return flow([user,edge,target],[0,1,'TCP ACK'],[1,1,base?'状态与窗口匹配|State and window OK':'无匹配状态|No matching state'],...(guard?[[1,1,'超限丢弃|Drop excess']]:[[1,2,'TCP ACK'],[2,2,'TCP 状态检查|TCP state check']]))
+ if(l.reflect){
+  const dns=name==='DNS Reflection',q=dns?'DNS query':'NTP request',a=dns?'DNS reply · QR=1':'NTP reply'
+  if(base)return flow(['请求端|Client',edge,'服务端|Server'],[0,1,q],[1,2,q],[2,1,a],[1,1,'匹配先前请求|Request matched'],[1,0,a])
+  return flow(['异常源|Source','反射端|Reflector',edge,'受害端|Victim'],
+   [0,1,'异常请求|Abnormal query'],[1,2,a],[2,2,'无匹配请求|Unmatched'],...(guard?[[2,2,'超额丢弃|Excess dropped']]:[[2,3,a],[3,3,'接收负载上升|Load rises']]))
+ }
+ if(name==='ARP Flood')return flow([user,'接入交换机|Switch','同 VLAN 主机|VLAN peer','网关|Gateway'],
+  [0,1,'ARP Request'],...(guard?[[1,1,'入口超限|Port over limit'],[1,1,'丢弃超额广播|Drop excess']]:
+  [[1,2,'广播副本|Broadcast'],[1,3,'广播副本|Broadcast'],[3,1,'ARP Reply'],[1,0,'单播应答|Unicast reply']]))
+ if(name.startsWith('DHCP')){
+  const lease=name==='DHCP Starvation'
+  const actors=['新客户端|New client','接入交换机|Switch','DHCP 服务器|DHCP server']
+  if(guard)return flow(actors,[0,1,'DHCPDISCOVER'],[1,1,'入口限速|Port policing'],[1,1,'拒绝超额报文|Drop excess'],[2,2,lease?'已有租约仍有效|Leases persist':'处理负载下降|Lower packet load'])
+  return flow(actors,[0,2,'DHCPDISCOVER · 0.0.0.0:68 → 255.255.255.255:67'],[2,0,'DHCPOFFER · UDP 67 → 68'],
+   ...(!base&&!lease?[[2,2,'请求处理负载上升|Request load rises']]:[[0,2,'DHCPREQUEST · UDP 68 → 67'],[2,0,'DHCPACK · UDP 67 → 68'],[2,2,'租约生效|Lease active']]))
+ }
+ if(name==='QUIC Flood')return flow([user,'QUIC 端点|QUIC endpoint','应用|Application'],[0,1,'Initial · ClientHello'],
+  ...(guard?[[1,0,'Retry · Token'],[0,1,'Initial + Token'],[1,1,'验证地址与预算|Check token + quota']]:[]),
+  ...(!base&&!guard?[[1,1,'待完成握手累积|Pending handshakes']]:[[1,0,'Initial + Handshake'],[0,1,'Handshake · Finished'],[1,1,'握手完成|Handshake ready'],[1,2,'应用数据|App data']]))
+ if(name.startsWith('GTP'))return flow([base?'接入节点|gNB':'异常对端|Peer','用户面网关|Gateway','UPF'],[0,1,'G-PDU · UDP 2152'],[1,1,'对端与 TEID|Peer + TEID'],
+  ...(guard?[[1,1,'未知隧道 · 拒绝|Unknown tunnel']]:[[1,2,'GTP-U · G-PDU'],[2,2,'查找隧道上下文|Tunnel lookup']]))
+ if(name==='DNS Request Flood')return flow([user,'DNS 防护|DNS edge','解析器|Resolver'],[0,1,'DNS · A'],[1,1,'按域统计 QPS|Per-zone QPS'],
+  ...(guard?[[1,1,'拒绝超额查询|Drop excess']]:[[1,2,'DNS · A'],[2,1,'DNS reply'],[1,0,'DNS reply']]))
+ if(name.startsWith('HTTP')){
+  const verb=name==='HTTP POST Flood'?'POST /orders':name==='HTTPS Flood'?'GET /api':'GET /search'
+  return flow([user,'TLS 代理|TLS proxy','源站|Origin'],[0,1,'ClientHello'],[1,0,'ServerHello + …'],[0,1,'Finished'],[0,1,verb],[1,1,'检查请求预算|Request quota'],
+   ...(guard?[[1,0,'HTTP 429']]:[[1,2,verb],[2,1,'HTTP 200'],[1,0,'HTTP 200']]))
+ }
+ return flow([user,edge,target],[0,1,'UDP'],[1,1,'端口与速率检查|Port and rate'],guard?[1,1,'超限丢弃|Drop excess']:[1,2,'UDP'])
+}
+function sequence(trace,t){
+ const {actors,rows}=trace
+ const lane=i=>108+i*544/(actors.length-1)
+ const text=(x,y,v,c='ink',max=186)=>'<text x="'+x+'" y="'+y+'" font-size="16" fill="var(--'+c+')" '+(Array.from(v).reduce((a,k)=>a+(k.charCodeAt(0)>255?16:10),0)>max?'textLength="'+max+'" lengthAdjust="spacingAndGlyphs"':'')+'>'+v+'</text>'
+ const heads=actors.map((a,i)=>text(lane(i),24,t(a),'blue',174)+'<path d="M'+lane(i)+' 34V354" stroke="var(--edge)" stroke-dasharray="4 5"/>')
+ const steps=rows.map(([from,to,label],i)=>{
+  const x=lane(from),end=lane(to),mid=(x+end)/2,y=49+(i+.5)*298/rows.length
+  const color=from===to?'sub':from<to?'blue':'green'
+  const dx=Math.sign(end-x)
+  const line=dx?'<path d="M'+x+' '+(y+8)+'H'+end+'" stroke="var(--'+color+')" stroke-width="2"/><path d="M'+end+' '+(y+8)+'l'+(-10*dx)+' -5v10Z" fill="var(--'+color+')"/>':'<rect x="'+(mid-92)+'" y="'+(y-15)+'" width="184" height="27" fill="var(--soft)" stroke="var(--line)"/>'
+  return text(18,y+4,String(i+1),'sub')+line+text(mid,y+(dx?1:5),t(label),color,dx?Math.abs(end-x)-12:171)
+ })
+ return heads.join('')+steps.join('')
 }

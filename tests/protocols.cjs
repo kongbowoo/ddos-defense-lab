@@ -1,0 +1,34 @@
+// Run with node tests/protocols.cjs
+const fs = require('node:fs')
+const assert = require('node:assert/strict')
+const source = file => fs.readFileSync(__dirname+'/../frontend/'+file, 'utf8')
+const {lessons,sampleLesson}=require('../frontend/lessons.js')
+const {protocol,standards}=Function(source('diagram.js')+';return {protocol,standards}')()
+const get=(name,step)=>protocol(lessons.find(l=>l.name===name),step,true).rows
+for(const l of lessons){
+ assert.ok(standards(l.name).includes('https://'))
+ for(let step=0;step<6;step++)for(const on of [true,false]){
+  const {rows,actors}=protocol(l,step,on)
+  for(const [a,b,msg] of rows){
+   assert.ok(actors[a]&&actors[b]&&msg)
+   if(msg==='ESTABLISHED')assert.equal(a,b)
+   if(msg==='HTTP 429')assert.deepEqual([a,b],[1,0])
+  }
+  const m=sampleLesson(l,step,70,on)
+  assert.equal(m.blocked+m.passed,m.rate)
+ }
+}
+assert.ok(get('SYN Flood',4).every(([a,b])=>b!==2))
+assert.deepEqual(get('SYN Flood',5).slice(0,3).map(r=>r[2]),['SYN','SYN/ACK · Cookie','ACK'])
+assert.equal(get('SYN Flood',5)[4][2],'SYN')
+assert.deepEqual(get('DHCP Flood',0).slice(0,4).map(r=>r.slice(0,2)),[[0,2],[2,0],[0,2],[2,0]])
+assert.equal(get('HTTPS Flood',4).at(-1)[2],'HTTP 429')
+const {profiles,estimate}=Function(source('app.js').split('function modelInfo')[0]+';return {profiles,estimate}')()
+for(const name of Object.keys(profiles))for(const policy of ['observe','limit','adaptive']){
+ const q=new URLSearchParams({enabled:true,policy,threshold:3,detection:95,falseRate:1,link:5,scrub:25})
+ const x=estimate(name,10,8,true,q)
+ assert.ok(Math.abs(x.ingress-x.forwarded-x.blocked-x.falseDrop)<1e-8)
+ assert.ok(x.delivery>=0&&x.delivery<=1)
+ if(policy==='observe')assert.equal(x.falseDrop+x.blocked,0)
+}
+console.log(lessons.length+' lessons and '+Object.keys(profiles).length+' traffic models passed')

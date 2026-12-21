@@ -38,6 +38,9 @@
 #app #scene{color:var(--blue);font-weight:700}
 @media(max-width:600px){#app #scene,#app #routeChoice{font-size:12px}#count{font-size:11px!important}}
 @media(max-height:520px) and (max-width:1080px){#app #count{display:none}}
+#app #lookup{min-height:0;font:600 12px var(--mono);padding:1px 8px}
+#app #lookup[hidden]{display:none}
+#app #note{display:block}
 </style></head><body><div id="app">
 <header>
 <svg width="44" height="48" viewBox="0 0 44 48" fill="#174ec4" aria-hidden="true">
@@ -55,18 +58,20 @@
 <div class="card"><div class="cap"><select id="scene" aria-label="部署架构 / Deployment"></select><select id="routeChoice" aria-label="回注或代理 / Method"></select><code id="count"></code></div>
 <div id="map"></div><div class="key" id="key"></div>
 <div class="play"><button id="prev">◀</button><button id="play"></button><button id="next">▶</button><button id="reset">↺</button></div>
-<div class="cap" id="tableTitle"></div><table id="routes"></table></div>
+<div class="cap"><span id="tableTitle"></span><button id="lookup" hidden></button></div><table id="routes"></table></div>
 <div class="card"><div class="cap" id="phase"></div><div class="pad" id="info" aria-live="polite"></div>
 <div class="cap" id="sample"></div><div class="pad" id="packet"></div>
 <small class="pad" style="margin-top:auto" id="note"></small></div>
 </div></div>
-<script src="diagram.js?v=people3"></script><script>
+<script src="diagram.js?v=protocol4"></script><script>
 const $=id=>document.getElementById(id)
 let en=location.hash==='#en'
 document.documentElement.lang=en?'en':'zh-CN'
+let showRib=false
+$('lookup').onclick=()=>{showRib=!showRib;go(step)}
 let mode=0, step=0, option=0, timer
 const t=s=>s.split('|')[+en]||s.split('|')[0]
-const modes=['高防 IP|Protected IP','BGP 动态引流|On-demand BGP','BGP 静态引流|Always-on BGP']
+const modes=['高防 IP|Protected IP','BGP 动态引流|On-demand BGP','BGP 常驻引流|Always-on BGP']
 const flood=['异常流量进入|Traffic surge','红色表示异常流量，绿色业务仍在继续。观察两条路径在哪里分离。|Red traffic rises alongside legitimate requests. Watch where their paths split.']
 const clean=['流量清洗|Filtering','清洗节点丢弃异常请求，符合策略的请求继续传递。下方报文仅跟踪合法样本。|The scrubber drops abnormal requests. The packet panel follows a legitimate sample.']
 // One HTTPS request, two proxy policies. Both examples use TCP port 443.
@@ -80,7 +85,7 @@ const proxySteps=[
  ['密文返回|TLS passthrough','源站处理请求并加密响应。代理只转发字节流，不能读取 HTTP 状态码。|The origin encrypts the response. The proxy relays ciphertext without seeing HTTP status codes.']
 ],[
  ['证书接入|HTTPS listener','shop.example 同样指向高防 IP。七层代理部署网站证书，在高防节点终止客户端 TLS。|The same VIP serves shop.example. The edge presents the website certificate and terminates client TLS.'],
- ['终止 TLS|TLS termination','客户端验证高防节点的证书。代理解密后读取 HTTP 方法、域名和路径，回源时另建 TLS 会话。|The client verifies the proxy certificate. The proxy reads the HTTP request and uses separate TLS to the origin.'],
+ ['终止 TLS|TLS termination','客户端验证高防节点的证书。代理解密后读取 HTTP 方法、域名和路径，回源时另建 TLS 连接。|The client verifies the proxy certificate. The proxy reads the HTTP request and uses separate TLS to the origin.'],
  ['请求量激增|Request surge','同一连接内可发送多次请求。本例中 /orders 的请求速率异常，即使连接数不高也可能触发防护。|Many requests can share one connection. A surge on /orders may trigger protection even with few connections.'],
  ['按路径限流|Path rate limit','代理对 /orders 执行请求限速，超额请求在边缘返回 429，其他路径继续转发。|The edge returns 429 for excess requests to /orders. Other paths continue to the origin.'],
  ['选源并重新加密|Route and encrypt','代理按 shop.example 和 /orders 选择订单服务，验证源站证书后通过独立 TLS 连接回源。|Host and path select the orders service. The proxy validates its certificate and forwards over a second TLS session.'],
@@ -90,9 +95,9 @@ const stages=[
  null, // Proxy steps depend on the selected listener.
 [['正常路径|Direct path','目的地址命中内部 /24 路由，请求经核心路由器直达受保护服务器。|The internal /24 route forwards requests to the protected server via the core.'],flood,
 ['检测告警|Detection','边界导出流量统计。检测中心发现目标 IP 超过基线，此时转发路径尚未变化。|The edge exports flow data. The detector flags the IP above baseline. Forwarding is unchanged.'],
-['发布主机路由|Advertise /32','清洗节点向边界发布内部 /32。最长前缀匹配使目标 IP 转向清洗节点，其他地址仍走 /24。|An internal /32 wins by longest prefix. Other addresses still use the /24.'],clean,
+['发布主机路由|Advertise /32','边界接收 /32，经策略检查、下一跳解析及路由选择后写入 FIB。转发时 /32 比 /24 更具体。|After policy checks, next-hop resolution and route selection, the installed /32 beats /24 in the FIB.'],clean,
 ['合法流量回注|Reinjection',''],['撤销引流|Withdrawal','流量持续回落，等待观察期结束再撤销 /32，避免频繁切换。|After a hold-down period below threshold, withdraw the /32 to restore the direct path.']],
-[['常驻主机路由|Persistent /32','静态指持续引流。边界始终保留指定 IP 的 BGP 主机路由，不等待攻击告警。|The edge keeps a BGP host route for this destination even without an alert.'],
+[['常驻主机路由|Persistent /32','持续发布 /32，区别于静态路由。边界始终保留指定 IP 的 BGP 主机路由，不等待攻击告警。|The edge keeps a BGP host route for this destination even without an alert.'],
 ['入口接收|Ingress','入口网卡接收发往受保护服务器的请求，其他目的地址仍走聚合路由。|The ingress NIC receives requests for the protected server. Other destinations use the aggregate route.'],flood,clean,
 ['出口回注|Reinjection',''],['响应绕行|Direct return','受保护服务器的响应经核心和边界直接返回客户端。清洗设备只看到请求，无法单独确认响应是否送达。|Replies from the protected server bypass the scrubber via the core and edge. The scrubber alone cannot confirm delivery.']]
 ]
@@ -100,9 +105,9 @@ function render(){
  const proxy=mode===0, dyn=mode===1, list=proxy?proxySteps[option]:stages[mode], last=step===list.length-1
  const active=!proxy&&(!dyn||step>=3&&!last), attack=step>=(dyn?1:2)&&step<=(dyn?4:3)
  const filtering=step===(dyn?4:3), reply=last&&!dyn, returning=step===list.length-2
- const method=proxy?['L4 · TCP 443','L7 · HTTPS']:['L2 · 二层回注|L2 · Ethernet','GRE · 隧道回注|GRE · Tunnel','PBR · 策略路由|PBR · Policy routing']
+ const method=proxy?['L4 · TCP 全代理|L4 · TCP proxy','L7 · HTTPS']:['L2 · 二层回注|L2 · Ethernet','GRE · 隧道回注|GRE · Tunnel','PBR · 策略路由|PBR · Policy routing']
  const set=(id,s)=>$(id).textContent=t(s)
- for(const [id,s] of Object.entries({home:'攻防课堂|Explorer',board:'流量报表|Traffic report',title:'部署架构|Deployment',label:proxy?'代理模式|Proxy mode':'回注方式|Reinjection',process:'处理流程|Steps',phase:'处理原理|How it works',sample:'报文样本|Packet sample',tableTitle:proxy?'代理转发表|Proxy mapping':'边界路由表 · 内部网络|Edge routes · internal',note:'本地模拟 · 使用文档示例地址|Local simulation · Example addresses',play:timer?'暂停|Pause':last?'重播|Replay':'播放|Play',lang:'EN|中文',count:(step+1)+' / '+list.length}))set(id,s)
+ for(const [id,s] of Object.entries({home:'攻防课堂|Explorer',board:'流量报表|Traffic report',title:'部署架构|Deployment',label:proxy?'代理模式|Proxy mode':'回注方式|Reinjection',process:'处理流程|Steps',phase:'处理原理|How it works',sample:'报文样本|Packet sample',tableTitle:proxy?'代理转发表|Proxy mapping':'入口 FIB · 最长前缀|Ingress FIB · longest match',note:'本地模拟 · 使用文档示例地址|Local simulation · Example addresses',play:timer?'暂停|Pause':last?'重播|Replay':'播放|Play',lang:'EN|中文',count:(step+1)+' / '+list.length}))set(id,s)
  $('prev').disabled=!step
  $('next').disabled=last
  const buttons=(arr,index)=>arr.map((v,i)=>'<button data-i="'+i+'" aria-pressed="'+(i===index)+'" class="'+(i===index?'on':'')+'">'+v+'</button>').join('')
@@ -116,7 +121,8 @@ function render(){
   select.selectedIndex=value
  }
  let [name,desc]=list[step]
- if(returning&&!proxy)desc=option===2?'清洗后的报文从专用接口进入边界路由器。PBR 匹配回注口和目的 IP，指定核心为下一跳，避免再次命中引流 /32。|Clean packets return to a dedicated edge interface. PBR matches ingress and destination, sending them to the core instead of following the diversion /32 again.':option?'出口封装 GRE，外层目的为核心隧道端点。核心解封装后使用独立路由表送达受保护服务器，避免再次引流。|GRE carries the original packet to the core. After decapsulation a separate routing table avoids a loop.':'出口网卡与核心下一跳在同一二层网络。重写以太网地址，保留原 IP，绕开入口引流路由。|The egress NIC shares a LAN with the core. Rewrite Ethernet addresses and keep both IPs, bypassing the diversion route.'
+ if(returning&&!proxy)desc=option===2?'清洗后的报文从专用接口进入边界路由器。先匹配回注口和目的 IP，将下一跳指定为核心。若策略失效且回退到引流 /32，可能形成环路。|Clean packets return to a dedicated edge interface. PBR sends matching traffic to the core. Falling back to the diversion /32 can loop.':option?'GRE 外层发往核心端点。预留封装 MTU，核心解封装后查独立路由表，绕开引流 /32。|Allow MTU headroom for GRE. The core decapsulates and uses a separate table without the diversion route.':'出口与核心位于回注 VLAN 20。重写 MAC，保留原 IP 地址。核心回注表不含引流 /32，防止回环。|VLAN 20 leads to the core. Rewrite MACs, retain IPs and use a core table without the diversion /32.'
+ $('note').innerHTML=t('参考 RFC |RFC ')+(proxy?['9293','8446','6585']:['4271','1812','2784']).map(n=>'<a style="border:0;padding:0;font-size:12px" target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc'+n+'.html">'+n+'</a>').join(' / ')
  $('info').innerHTML='<b>'+t(name)+'</b>'+t(desc)
 
  const host=proxy&&option?'192.0.2.101':'192.0.2.100', vip='203.0.113.20', client='198.51.100.10', origin='203.0.113.21'
@@ -128,6 +134,15 @@ function render(){
    row(['VIP','端口|Port','源站|Origin'],false,'th')+row([vip,'TCP 443',host+':443'],true)+row(['TLS','透传|Pass through','源站解密|At origin'])
  }else $('routes').innerHTML=
  row(['前缀|Prefix','下一跳|Next hop','状态|State'],false,'th')+row(['192.0.2.0/24','核心路由器|Core',active?'已安装|Installed':'命中|Selected'],!active)+row([host+'/32','清洗中心|Scrubber',active?'命中|Selected':last?'已撤销|Withdrawn':'未发布|Absent'],active)
+ if(!proxy){
+  const lookup=$('lookup')
+  lookup.hidden=returning&&option===2
+  lookup.textContent=showRib?'FIB':'RIB'
+  if(showRib&&!lookup.hidden){
+   set('tableTitle','RIB · 路由选择|RIB · Selection')
+   $('routes').innerHTML=row(['前缀|Prefix','来源|Source','下一跳|Next hop'],false,'th')+row(['192.0.2.0/24','IGP','核心|Core'])+row([host+'/32','BGP',active?'清洗中心|Scrubber':last?'已撤销|Withdrawn':'未发布|Absent'],active)
+  }
+ }else $('lookup').hidden=true
  let src=client,dst=proxy?vip:host,ports='52341 → 443'
  if(proxy&&returning){src=origin;dst=host;ports='41000 → 443'}
  if(reply){src=proxy?vip:host;dst=client;ports='443 → 52341'}
@@ -135,13 +150,16 @@ function render(){
   set('tableTitle','边界转发决策 · PBR|Edge forwarding · PBR')
   $('routes').innerHTML=row(['入接口|Ingress','匹配|Match','下一跳|Next hop'],false,'th')+row(['公网口|WAN',host+'/32','清洗中心|Scrubber'])+row(['回注口|Clean IN','PBR · '+host,'核心路由器|Core'],true)
  }
- const fields=[['Protocol',proxy&&option?'HTTPS / TCP':'TCP'],['Source IP',src],['Destination IP',dst],['Ports',ports]]
- if(proxy){
+ const fields=[['Protocol','TCP'],['Source IP',src],['Destination IP',dst],['Ports',ports]]
+ if(proxy&&step===0){
+  set('sample','解析示例|DNS example')
+  fields.splice(0,fields.length,['QNAME','shop.example'],['QTYPE','A'],['Answer',vip],['Listener',option?'HTTPS · 443':'TCP · 443'])
+ }else if(proxy){
   fields[0][1]=option?'HTTPS · L7':'TCP · L4'
   set('sample',reply?'正常响应样本|Allowed response':'正常请求样本|Allowed request')
-  fields.push(['TLS',option?t('代理终止 · 双会话|Two TLS sessions'):t('透传 · 单会话|One TLS session')],
-   [option?(reply?'HTTP status':'HTTP request'):'HTTP',option?(reply?'200 OK':'GET /orders'):t('加密不可见|Encrypted')])
- }else if(returning)fields.push(...(option===2?[['Ingress','Clean IN'],['Policy','PBR · '+host],['Next hop','192.0.2.1 · Core']]:option?[['Outer source','203.0.113.5'],['Outer destination','203.0.113.6'],['IP protocol','47 · GRE']]:[['Ingress dst MAC','02:00:00:00:00:01'],['Egress dst MAC','02:00:00:00:00:02']]))
+  fields.push(['TLS',option?t('双段 TLS 连接|Two TLS connections'):t('端到端 TLS|End-to-end TLS')],
+   step===1?['Handshake',option?'Client ↔ Proxy':'Client ↔ Origin']:[option?(reply?'HTTP status':'HTTP request'):'HTTP',option?(reply?'200 OK':'GET /orders'):t('加密不可见|Encrypted')])
+ }else if(returning)fields.push(...(option===2?[['Ingress','Clean IN'],['Policy','PBR · '+host],['Next hop','203.0.113.9 · Core']]:option?[['Outer source','203.0.113.5'],['Outer destination','203.0.113.6'],['IP protocol','47 · GRE']]:[['Ingress dst MAC','02:00:00:00:00:01'],['Egress dst MAC','02:00:00:00:00:02']]))
  else fields.push(['Path',reply?'RETURN':proxy?returning?'UPSTREAM':'VIP':active?'SCRUB':'DIRECT'])
  $('packet').innerHTML=fields.map(([k,v],i)=>'<div><small>'+k+'</small><code style="color:var(--'+(returning&&(proxy?i>0:i>=4)?'blue':'ink')+')">'+v+'</code></div>').join('')
  draw({proxy,dyn,active,attack,filtering,reply,returning})
@@ -174,8 +192,8 @@ function draw({proxy,dyn,active,attack,filtering,reply,returning}){
   node(85,310,'僵尸网络|Botnet',0,1)
   node(385,62,'DNS 解析|DNS',4,3)
   node(385,219,option?'HTTPS 代理|HTTPS proxy':'TCP 代理|TCP proxy',2)
-  tag(205,99,option?'TLS 1':'TCP 1')
-  tag(565,99,option?'TLS 2':'TCP 2')
+  tag(205,99,option?'TLS A':'TCP A')
+  tag(565,99,option?'TLS B':'TCP B')
   nodes+='<text x="385" y="333" font-size="18" font-weight="600" fill="var(--blue)" text-anchor="middle">'+t(option?'解密 → HTTP → 加密|Decrypt → HTTP → Encrypt':'TLS 密文透传|TLS passthrough')+'</text>'
   nodes+='<text x="385" y="372" font-size="17" fill="var(--sub)" text-anchor="middle">'+(option?'shop.example /orders':'203.0.113.20:443')+'</text>'
   node(685,115,option?'订单服务|Orders':'源站|Origin',3)
@@ -184,8 +202,13 @@ function draw({proxy,dyn,active,attack,filtering,reply,returning}){
   link(reply?'M654 115H565L414 209':'M414 209L565 115H654',step===0?idle:2)
   link('M115 310H205L356 226',attack?1:idle)
   if(filtering){
-   node(685,310,option?'HTTP 429':'DROP',5,1)
-   link('M414 226L565 310H662',1)
+   if(option){
+    link('M361 239L220 333H110L97 322',2);nodes+='<path d="M98 323l13 4-7 8Z" fill="var(--blue)"/>'
+    tag(191,374,'HTTP 429')
+   }else{
+    node(685,310,'DROP',5,1)
+    link('M414 226L565 310H662',1)
+   }
   }
  }else{
   node(85,110,'正常客户端|Client',0,0,true)
@@ -236,7 +259,7 @@ function showMap(){
  if(matchMedia('(max-width:1080px)').matches)document.querySelector('.phoneTabs button')?.click()
 }
 function changeMode(i){
- mode=i
+ showRib=false;mode=i
  option=0
  go(0)
  showMap()
