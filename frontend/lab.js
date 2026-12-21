@@ -31,7 +31,7 @@ function render(){
  const text=(id,label)=>el(id).textContent=t(label);
  text('layer',({2:'数据链路层|DATA LINK',4:'传输层|TRANSPORT',7:'应用层|APPLICATION'})[l.layer]);
  el('layers').innerHTML=Array.from({length:7},(_,i)=>`<span class="${i+1===l.layer?'active':''}">${i+1}</span>`).join('');
- text('dash','流量仪表盘|Dashboard');
+ text('dash','流量报表|Traffic report');
  text('lang','EN|中文');
  text('theme',document.body.classList.contains('dark')?'☀ 浅色|☀ Light':'☾ 深色|☾ Dark');
  const count = String(lessons.length).padStart(2, '0');
@@ -100,7 +100,7 @@ function render(){
  <p>${t(l.formula)} ${t('容量|Capacity')} = ${fmt(l.capacity)}. ${t('第 5 步起开启防护时，假设过滤率为 |With protection enabled from step 5, assumed filtering is ')}${Math.round(100*(1-l.pass))}%.</p>
  <p>${t('每步是独立稳态估计。按比例分配容量，业务满足率取容量除以需求，上限为 100%。忽略误伤、排队历史和设备开销。检测事件按脚本触发，参数不代表厂商实测。|Independent steady states. Served = capacity / demand, capped at 100%, with proportional sharing. Ignores false positives, queue history and overhead. Detection is scripted. No vendor benchmarks.')}</p>
  ${l.ref ? `<a href="https://www.sanmin.com.tw/product/index/006902208" target="_blank" rel="noopener">《华为Anti-DDoS技术漫谈》§ ${l.ref}</a>` : ""}
- <a href="dashboard.html">${t('流量仪表盘|Dashboard')}</a>`;
+ <a href="dashboard.html">${t('流量报表|Traffic report')}</a>`;
  text('timeline','事件回放|EVENTS');
  el('counter').textContent='0'+(step+1)+' / 06';
  text('play',timer?'Ⅱ 暂停|Ⅱ Pause':step===5?'▶ 重播|▶ Replay':'▶ 播放|▶ Play');

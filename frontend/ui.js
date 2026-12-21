@@ -19,7 +19,7 @@
  const icon=k=>'<svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
  const english=()=>document.documentElement.lang==='en'
  const tr=s=>s.split('|')[+english()]
- const pages=[['home','攻防课堂|Explorer','./'],['network','部署架构|Deployment','architecture.html'],['chart','流量仪表盘|Dashboard','dashboard.html']]
+ const pages=[['home','攻防课堂|Explorer','./'],['network','部署架构|Deployment','architecture.html'],['chart','流量报表|Traffic report','dashboard.html']]
  const nav=document.createElement('div')
  nav.className='siteNav'
  header.querySelector('.space').after(nav)
