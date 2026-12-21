@@ -41,6 +41,25 @@ document.addEventListener('pointerdown',e=>{
  if(cursor!==null&&!$('chart').contains(e.target)){cursor=null;chart(windowRows())}
 })
 $('chart').onpointerleave=e=>{if(e.pointerType==='mouse'){cursor=null;chart(windowRows())}}
+// Monotone cubic interpolation through the original samples, with flat extrema.
+function smoothPath(points){
+ const slopes=points.slice(1).map(([x,y],i)=>{
+  const dx=x-points[i][0]
+  return dx>0?(y-points[i][1])/dx:0
+ })
+ const tangent=points.map((_,i)=>{
+  const a=slopes[i-1],b=slopes[i]
+  if(i===0)return b||0
+  if(i===points.length-1)return a
+  return a*b>0?2*a*b/(a+b):0
+ })
+ let d='M'+points[0].join(' ')
+ for(let i=1;i<points.length;i++){
+  const [x,y]=points[i-1],[u,v]=points[i],h=(u-x)/3
+  d+='C'+[x+h,y+h*tangent[i-1],u-h,v-h*tangent[i],u,v].join(' ')
+ }
+ return d
+}
 function chart(rows){
  if(!rows.length)return
  const svg=$('chart')
@@ -60,9 +79,9 @@ function chart(rows){
   html+='<text x="'+X(time)+'" y="'+(h-5)+'" text-anchor="'+(i===0?'start':i===4?'end':'middle')+'">'+new Date(time).toLocaleTimeString('en-GB')+'</text>'
  }
  const lines=series.map(([key,c,e,k])=>{
-  const points=rows.map(r=>X(r.time).toFixed(1)+','+Y(r[key]).toFixed(1)).join(' ')
-  if(key==='ingress')html+='<polygon fill="url(#wash)" points="'+X(rows[0].time)+','+base+' '+points+' '+right+','+base+'"/>'
-  return '<polyline points="'+points+'" fill="none" stroke="var(--'+k+')" stroke-width="2.4" '+(key==='forwarded'?'stroke-dasharray="6 4"':'')+'/><circle cx="'+right+'" cy="'+Y(rows.at(-1)[key])+'" r="3.5" fill="var(--'+k+')"/>'
+  const path=smoothPath(rows.map(r=>[X(r.time),Y(r[key])]))
+  if(key==='ingress')html+='<path fill="url(#wash)" d="'+path+'L'+right+' '+base+'H'+X(rows[0].time)+'Z"/>'
+  return '<path d="'+path+'" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="var(--'+k+')" stroke-width="2.4" '+(key==='forwarded'?'stroke-dasharray="6 4"':'')+'/><circle cx="'+right+'" cy="'+Y(rows.at(-1)[key])+'" r="3.5" fill="var(--'+k+')"/>'
  })
  let tip=''
  if(cursor!==null){
