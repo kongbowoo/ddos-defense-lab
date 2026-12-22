@@ -1,8 +1,8 @@
 const defenseNotes = {
-  "DNS Request Flood": "按递归与权威服务分别建立基线。源可达性验证可辅助识别伪造源；对可达来源仍按域和解析器限速。仅见请求时，可看新子域名比例；NXDOMAIN 比例需见到响应。|Baseline recursive and authoritative services separately. Reachability checks can help identify spoofing. Quota reachable sources by zone and resolver. On request-only paths, track new names; NXDOMAIN rates require replies.",
+  "DNS Request Flood": "按递归与权威服务分别建立基线。源可达性验证可辅助识别伪造源；对可达来源仍按域和解析器限速。仅见请求时，可看新子域名比例；NXDOMAIN 比例需见到响应。|Baseline recursive and authoritative services separately. Reachability checks can help identify spoofing. Rate-limit reachable sources by zone and resolver. On request-only paths, track new names; NXDOMAIN rates require replies.",
   "DNS Reflection": "统计目标的应答速率，并关联查询状态。真实反射器也会发送有效应答，源可达性不能代替查询关联。只有单向流量时宜使用上游清洗或保守限速。|Track response rates and match outstanding queries. Real reflectors can send valid replies, so reachability does not replace query matching. Use upstream mitigation or conservative rate limits on one-way paths.",
   "HTTP GET Flood": "按目标服务发现异常，再按路由和会话定位。浏览器可用挑战，API 按凭据与路由限流。|Detect at service level, then inspect routes and sessions. Use browser challenges or credential and route limits for APIs.",
-  "HTTP POST Flood": "在处理请求体和执行写入前检查凭据、请求体大小和并发预算。交互页面可在提交前完成挑战。|Check credentials, body size and concurrency before processing bodies or performing writes. Challenge browser users before submission."
+  "HTTP POST Flood": "在处理请求体和执行写入前检查凭据、请求体大小和并发上限。交互页面可在提交前完成挑战。|Check credentials, body size and concurrency before processing bodies or performing writes. Challenge browser users before submission."
 };
 
 const el=id=>document.getElementById(id);
