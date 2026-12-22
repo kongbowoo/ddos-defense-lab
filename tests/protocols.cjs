@@ -34,7 +34,6 @@ for(const name of Object.keys(profiles))for(const policy of ['observe','limit','
  assert.ok(x.delivery>=0&&x.delivery<=1)
  if(policy==='observe')assert.equal(x.falseDrop+x.blocked,0)
 }
-console.log(lessons.length+' lessons and '+Object.keys(profiles).length+' traffic models passed')
 
 for(const [name, options] of Object.entries(policyExamples)){
  const lesson=lessons.find(l=>l.name===name)
@@ -68,3 +67,27 @@ for(const method of ['GET','POST']){
  }
 }
 assert.equal(get('HTTPS Flood',0)[0][2],'ClientHello')
+
+const traceFor=(name,step)=>defenseTrace(lessons.find(l=>l.name===name),step,true)
+const quic=traceFor('QUIC Flood',5).rows
+assert.deepEqual(quic.slice(0,3).map(([a,b])=>[a,b]),[[0,1],[1,0],[0,1]])
+assert.match(quic[1][2],/Retry/)
+assert.match(quic[2][2],/Token.*ClientHello/)
+assert.ok(quic.findIndex(r=>r[2].includes('STREAM'))>quic.findIndex(r=>r[2].includes('Finished')))
+assert.ok(traceFor('QUIC Flood',4).rows.every(([a,b])=>b!==2))
+for(const name of ['DNS Reflection','NTP Reflection']){
+ for(const phase of [0,5]){
+  const {actors,rows}=traceFor(name,phase)
+  assert.match(actors[0],/Protected host/)
+  assert.deepEqual(rows.at(-1).slice(0,2),[1,0])
+ }
+}
+const tls=traceFor('HTTPS Flood',5).rows
+assert.deepEqual(tls.filter(r=>r[2].includes('Finished')).map(r=>r.slice(0,2)),[[1,0],[0,1]])
+for(const lesson of lessons)for(const [kind] of policyExamples[lesson.name]||[[undefined]]){
+ for(let step=0;step<6;step++)for(const on of [true,false]){
+  const {actors,rows}=defenseTrace(lesson,step,on,kind)
+  for(const [a,b,label] of rows)assert.ok(actors[a]&&actors[b]&&label)
+ }
+}
+console.log(lessons.length+' lessons and '+Object.keys(profiles).length+' traffic models passed')

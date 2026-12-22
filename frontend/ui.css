@@ -232,3 +232,30 @@ body header button:hover,#app header button:hover,body header .siteNav a:hover,#
 
 /* Square edges for form controls and secondary actions as well. */
 body :is(.dot,input,textarea,fieldset,dialog,form button,summary){border-radius:0}
+
+
+/* Leave room for the last statistics row and keep navigation reachable. */
+@media(max-width:1080px){
+ .dashboard .board #analysis{min-height:0}
+ .dashboard #analysis #chart{min-height:0}
+ #stage #traceBar #traceName{min-width:0;overflow-wrap:anywhere}
+ #stage #traceBar #policyChoice{flex:1;min-width:0}
+ #stage #traceBar{flex-wrap:nowrap}
+ body dialog{padding:12px;max-height:94dvh}
+ .phoneTabs button{touch-action:manipulation}
+}
+@media(max-width:600px) and (max-height:700px){
+ .dashboard #analysis #chart{height:clamp(88px,17dvh,119px)}
+ .dashboard #analysis #breakdown>div{padding:4px 8px}
+ .dashboard #analysis #parts>div{line-height:17px}
+ .dashboard #analysis #stats{margin-top:1px}
+ .dashboard #analysis #stack{margin:2px 0}
+ .dashboard #analysis .trendTitle h2{padding:4px}
+ #stage #traceBar{padding:2px 4px}
+ #stage #traceBar #traceName{font-size:11px}
+}
+@media(max-width:1080px) and (max-height:520px){
+ #stage #traceBar{padding:1px 4px}
+ #stage #traceBar button,#stage #traceBar select{min-height:28px}
+ .dashboard #analysis #breakdown>div{padding:3px 6px}
+}

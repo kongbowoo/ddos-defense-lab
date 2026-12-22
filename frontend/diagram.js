@@ -89,6 +89,14 @@ function topology(l,m,t,playing,speed) {
  const gateway=appliance(shield,m.filtering);
  const dhcp=l.name.startsWith('DHCP'),arp=l.name==='ARP Flood',gtp=l.name.startsWith('GTP')
  const client=gtp?t('接入节点|gNB'):t('正常用户|User')
+ if(l.reflect&&!m.rate){
+  return '<style>@keyframes travel{to{offset-distance:100%}}</style>'+
+   wire('M634 139H424',blue,2)+wire('M336 139H127',blue,2)+
+   wire('M127 173H336',green,2)+wire('M424 173H634',green,2)+
+   node(84,144,rack(blue),t('服务端|Server'),l.name.startsWith('DNS')?'DNS':'NTP',blue)+
+   node(380,144,gateway,t(scrubberLabel),t('应答关联|Match'),shield)+
+   node(676,144,rack(blue),t('受保护端|Protected host'),'203.0.113.8',blue)
+ }
  if(l.reflect||arp){
   const src=arp?t('异常终端|LAN source'):t('异常请求源|Source')
   const peer=arp?t('其他主机|Peer'):t('反射服务器|Reflector')
@@ -99,11 +107,11 @@ function topology(l,m,t,playing,speed) {
    wire('M510 155H636',green,2)+
    (m.passed?wire('M510 178H636',red,2):'')+
    (arp?wire('M427 180L299 242',green,2):'')+
-   node(74,57,clientUser(blue),client,arp?'VLAN 10':'Client',blue)+
+   node(74,57,arp?clientUser(blue):rack(blue),arp?client:t('正常服务端|Server'),arp?'VLAN 10':l.name.startsWith('DNS')?'DNS':'NTP',blue)+
    node(74,238,botnet(red),src,arp?'VLAN 10':t('异常请求|Request'),red)+
    node(260,242,arp?monitor(blue):rack(red),peer,arp?'VLAN 10':t('反射应答|Reply'),arp?blue:red)+
    node(468,148,gateway,t(l.edge||scrubberLabel),arp?'VLAN 10':t('应答关联|Match'),shield)+
-   node(682,148,rack(blue),arp?t('网关|Gateway'):t('受保护端|Victim'),arp?'VLAN 10':'203.0.113.8',blue)
+   node(682,148,rack(blue),arp?t('网关|Gateway'):t('受保护端|Protected host'),arp?'VLAN 10':'203.0.113.8',blue)
  }
  return `<style>@keyframes travel{to{offset-distance:100%}from{offset-distance:0%}}@media(prefers-reduced-motion:reduce){g{animation:none!important}}</style>
  ${wire('M130 81 H230 Q250 81 264 96 L325 161 Q337 173 350 173',blue,3)}
@@ -121,7 +129,7 @@ function topology(l,m,t,playing,speed) {
 // Each trace is an independent example for the selected lifecycle phase.
 // A self-event is a local observation, never a packet on the wire.
 function protocol(l,phase,enabled){
- const name=l.name,base=phase===0||(phase===5&&enabled&&name!=='SYN Flood'&&name!=='QUIC Flood'),guard=!base&&enabled&&phase>=4
+ const name=l.name,base=phase===0||(phase===5&&enabled&&name!=='SYN Flood'),guard=!base&&enabled&&phase>=4
  const user=base?'客户端|Client':'请求端|Peer'
  const edge=scrubberLabel, target='服务器|Server'
  const flow=(actors,...rows)=>({actors,rows})
@@ -140,9 +148,9 @@ function protocol(l,phase,enabled){
  if(name==='ACK Flood')return flow([user,edge,target],[0,1,'TCP ACK'],[1,1,base?'状态与窗口匹配|State and window OK':'无匹配状态|No matching state'],...(guard?[[1,1,'超限丢弃|Drop excess']]:[[1,2,'TCP ACK'],[2,2,'TCP 状态检查|TCP state check']]))
  if(l.reflect){
   const dns=name==='DNS Reflection',q=dns?'DNS query':'NTP request',a=dns?'DNS reply · QR=1':'NTP reply'
-  if(base)return flow(['请求端|Client',edge,'服务端|Server'],[0,1,q],[1,2,q],[2,1,a],[1,1,'匹配先前请求|Request matched'],[1,0,a])
-  return flow(['异常源|Source','反射端|Reflector',edge,'受害端|Victim'],
-   [0,1,'异常请求|Abnormal query'],[1,2,a],[2,2,'无匹配请求|Unmatched'],...(guard?[[2,2,'超额丢弃|Excess dropped']]:[[2,3,a],[3,3,'接收负载上升|Load rises']]))
+  if(base)return flow(['受保护端|Protected host',edge,'服务端|Server'],[0,1,q],[1,2,q],[2,1,a],[1,1,'匹配先前请求|Request matched'],[1,0,a])
+  return flow(['异常源|Source','反射端|Reflector',edge,'受保护端|Protected host'],
+   [0,1,'源地址冒用|Spoofed source'],[1,2,a],[2,2,'无匹配请求|Unmatched'],...(guard?[[2,2,'超额丢弃|Excess dropped']]:[[2,3,a],[3,3,'接收负载上升|Load rises']]))
  }
  if(name==='ARP Flood')return flow([user,'接入交换机|Switch','同 VLAN 主机|VLAN peer','网关|Gateway'],
   [0,1,'ARP Request'],...(guard?[[1,1,'入口超限|Port over limit'],[1,1,'丢弃超额广播|Drop excess']]:
@@ -152,13 +160,20 @@ function protocol(l,phase,enabled){
   const actors=['新客户端|New client','接入交换机|Switch','DHCP 服务器|DHCP server']
   if(guard)return flow(actors,[0,1,'DHCPDISCOVER'],[1,1,'入口限速|Port policing'],[1,1,'拒绝超额报文|Drop excess'],[2,2,lease?'已有租约仍有效|Leases persist':'处理负载下降|Lower packet load'])
   return flow(actors,[0,2,'DHCPDISCOVER · 0.0.0.0:68 → 255.255.255.255:67'],[2,0,'DHCPOFFER · UDP 67 → 68'],
-   ...(!base&&!lease?[[2,2,'请求处理负载上升|Request load rises']]:[[0,2,'DHCPREQUEST · UDP 68 → 67'],[2,0,'DHCPACK · UDP 67 → 68'],[2,2,'租约生效|Lease active']]))
+   ...(!base&&!lease?[[2,2,'请求处理负载上升|Request load rises']]:[[0,2,'DHCPREQUEST · UDP 68 → 67'],[2,0,'DHCPACK · UDP 67 → 68'],[2,2,lease&&!base?'可用租约减少|Free leases fall':'租约生效|Lease active']]))
  }
- if(name==='QUIC Flood')return flow([user,'QUIC 端点|QUIC endpoint','应用|Application'],[0,1,'Initial · ClientHello'],
-  ...(guard?[[1,0,'Retry · Token'],[0,1,'Initial + Token'],[1,1,'地址验证与握手限速|Token and rate check']]:[]),
-  ...(!base&&!guard?[[1,1,'待完成握手累积|Pending handshakes']]:[[1,0,'Initial + Handshake'],[0,1,'Handshake · Finished'],[1,1,'握手完成|Handshake ready'],[1,2,'应用数据|App data']]))
- if(name.startsWith('GTP'))return flow([base?'接入节点|gNB':'异常对端|Peer','用户面网关|Gateway','UPF'],[0,1,'G-PDU · UDP 2152'],[1,1,'对端与 TEID|Peer + TEID'],
-  ...(guard?[[1,1,'未知隧道 · 拒绝|Unknown tunnel']]:[[1,2,'GTP-U · G-PDU'],[2,2,'查找隧道上下文|Tunnel lookup']]))
+ if(name==='QUIC Flood'){
+  const initial=[0,1,'Initial · ClientHello']
+  const retry=[1,0,'Retry · Token']
+  const actors=[user,'QUIC 端点|QUIC endpoint','应用|Application']
+  if(guard)return flow(actors,initial,retry,[1,1,'无有效重试|No valid retry'],[1,1,'未交付应用|Not delivered'])
+  if(!base)return flow(actors,initial,[1,1,'待完成握手累积|Pending handshakes'])
+  return flow(actors,initial,...(enabled&&phase===5?[retry,[0,1,'Initial · Token + ClientHello'],[1,1,'验证令牌与速率|Token and rate check']]:[]),
+   [1,0,'Initial + Handshake'],[0,1,'Handshake · Finished'],[1,0,'1-RTT · HANDSHAKE_DONE'],
+   [0,1,'1-RTT · STREAM'],[1,2,'应用数据|App data'])
+ }
+ if(name.startsWith('GTP'))return flow([base?'接入节点|gNB':'异常对端|Peer','用户面网关|Gateway','UPF'],[0,1,'G-PDU · UDP 2152'],[1,1,base?'对端与隧道匹配|Peer and tunnel OK':'隧道上下文未命中|Unknown tunnel'],
+  ...(guard?[[1,1,'未知隧道 · 拒绝|Unknown tunnel']]:[[1,2,'GTP-U · G-PDU'],[2,2,base?'交付用户报文|Deliver payload':'无匹配隧道 · 丢弃|No tunnel · Drop']]))
  if(name==='DNS Request Flood')return flow([user,'DNS 防护|DNS edge','解析器|Resolver'],[0,1,'DNS · A'],[1,1,'按域统计 QPS|Per-zone QPS'],
   ...(guard?[[1,1,'拒绝超额查询|Drop excess']]:[[1,2,'DNS · A'],[2,1,'DNS reply'],[1,0,'DNS reply']]))
  if(name==='HTTP GET Flood'||name==='HTTP POST Flood'){
@@ -171,7 +186,7 @@ function protocol(l,phase,enabled){
  }
  if(name==='HTTPS Flood'){
   const verb='GET /api'
-  return flow([user,'TLS 代理|TLS proxy','源站|Origin'],[0,1,'ClientHello'],[1,0,'ServerHello + …'],[0,1,'Finished'],[0,1,verb],[1,1,'请求速率检查|Check request rate'],
+  return flow([user,'TLS 代理|TLS proxy','源站|Origin'],[0,1,'ClientHello'],[1,0,'ServerHello'],[1,0,'… + Finished'],[0,1,'Finished'],[0,1,verb],...(enabled&&phase>=4?[[1,1,'请求速率检查|Check request rate']]:[]),
    ...(guard?[[1,0,'HTTP 429']]:[[1,2,verb],[2,1,'HTTP 200'],[1,0,'HTTP 200']]))
  }
  return flow([user,edge,target],[0,1,'UDP'],[1,1,'端口与速率检查|Port and rate'],guard?[1,1,'超限丢弃|Drop excess']:[1,2,'UDP'])
@@ -226,7 +241,7 @@ function challenge(kind,ok){
   rows.push([1,0,'SYN/ACK · ACK 不可接受|SYN/ACK · invalid ACK'])
   return {actors:[client,edge,server],rows:rows.concat(ok?[
    [0,1,'RST'],local('匹配探测 · 临时放行|Match · short permit'),
-   [0,1,'SYN · 重试|SYN retry'],[1,2,'SYN'],[2,0,'SYN/ACK'],[0,2,'ACK']
+   [0,1,'SYN · 重试|SYN retry'],[1,2,'SYN'],[2,1,'SYN/ACK'],[1,0,'SYN/ACK'],[0,1,'ACK'],[1,2,'ACK']
   ]:wait)}
  }
  if(kind==='dns')return {actors:[client,'DNS 代理|DNS proxy','递归服务器|Resolver'],rows:[
@@ -249,7 +264,7 @@ function defenseTrace(l,phase,enabled,kind){
  const auth=challenge(kind,ok)
  if(auth)return auth
  const flow=(actors,...rows)=>({actors,rows})
- if(l.name==='QUIC Flood'&&!ok)return flow(['客户端|Client','QUIC 端点|QUIC endpoint','应用|App'],[0,1,'Initial'],[1,0,'Retry · Token'],[1,1,'无有效重试|No valid retry'],[1,1,'未交付应用|Not delivered'])
+
  if(l.name==='TCP Connection Flood'&&ok)return flow(['客户端|Client','接入代理|Proxy','源站|Origin'],[0,1,'SYN'],[1,0,'SYN/ACK'],[0,1,'ACK'],[1,1,'并发连接数未超限|Below connection cap'],[1,2,'SYN'],[2,1,'SYN/ACK'],[1,2,'ACK'],[1,1,'双侧已建立|Both legs ready'])
  if(l.reflect&&ok){
   const dns=l.name==='DNS Reflection',q=dns?'DNS query':'NTP request',a=dns?'DNS reply':'NTP reply'

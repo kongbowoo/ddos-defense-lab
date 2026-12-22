@@ -66,7 +66,8 @@
   }
   for(const [id,key,label] of [['back','prev','上一步|Previous'],['prev','prev','上一步|Previous'],['next','next','下一步|Next'],['reset','reset','重置|Reset'],['night','theme','主题|Theme'],['theme','theme','主题|Theme'],['fullscreen','full','全屏|Fullscreen'],['diagram-only','frame','仅图|Diagram only'],['play','play','播放|Play']]){
    const b=q('#'+id)
-   if(!b||b.querySelector('.symbol'))continue
+   if(!b)continue
+   if(b.querySelector('.symbol')){b.setAttribute('aria-label',tr(label));continue}
    const play=id==='play', name=play?b.textContent.replace(/^[Ⅱ▶] */,''):tr(label)
    b.title=name;b.setAttribute('aria-label',name)
    b.innerHTML=icon(play&&/暂停|Pause/.test(name)?'pause':key)+(play?name:'')
@@ -91,7 +92,7 @@
   q('.event-panel').append(pager)
   let page=0
   function logs(){
-   const rows=all('#events li'), size=phone.matches?6:2
+   const rows=all('#events li'), size=phone.matches?(innerHeight<520?3:6):2
    page=Math.min(page,Math.max(0,Math.ceil(rows.length/size)-1))
    rows.forEach((li,i)=>li.classList.toggle('otherPage',Math.floor(i/size)!==page))
    pager.innerHTML='<button aria-label="Previous">'+icon('prev')+'</button>'+(page+1)+' / '+Math.max(1,Math.ceil(rows.length/size))+'<button aria-label="Next">'+icon('next')+'</button>'
@@ -105,6 +106,7 @@
  }
  refresh()
  new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:['lang']})
+ if(dash)new MutationObserver(layout).observe(q('#metrics'),{childList:true})
  if(!dash)new MutationObserver(refresh).observe(q('#play'),{childList:true})
  addEventListener('resize',layout)
  document.fonts.ready.then(layout)

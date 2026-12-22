@@ -56,6 +56,7 @@ function render(){
  text('theme',document.body.classList.contains('dark')?'☀ 浅色|☀ Light':'☾ 深色|☾ Dark');
  const count = String(lessons.length).padStart(2, '0');
  text('catalog',`攻击场景  /  ${count}|ATTACKS  /  ${count}`);
+ if(matchMedia('(max-width:1080px)').matches)filter=0;
  choices('filters',['全部|All','L2','L4','L7'],filter,i=>{
    filter=i;
    if(i&&lessons[lesson].layer!==[0,2,4,7][i]){
@@ -133,6 +134,7 @@ function render(){
  el('events').querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>jump(i));
 }
 el('play').onclick=play;
+matchMedia('(max-width:1080px)').addEventListener('change',()=>render())
 el('next').onclick=()=>jump(Math.min(step+1,5));
 el('back').onclick=()=>jump(Math.max(step-1,0));
 el('reset').onclick=()=>jump(0);
@@ -141,3 +143,4 @@ el('theme').onclick=()=>{document.body.classList.toggle('dark');render()};
 el('speed').onchange=()=>{if(timer){stop();play()}};
 el('protect').onclick=()=>{enabled=!enabled;jump(step<4?4:step)};
 render();
+
