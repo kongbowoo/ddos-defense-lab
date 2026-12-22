@@ -1,7 +1,7 @@
 // Each string pair is Chinese | English. Numbers are illustrative assumptions.
 const lessons = [
 {
- name:'SYN Flood', layer:4, ref:'4.3', packet:'TCP SYN · :443', normal:'SYN → SYN/ACK → ACK',
+ name:'SYN Flood', layer:4,  packet:'TCP SYN · :443', normal:'SYN → SYN/ACK → ACK',
  target:'半连接队列|SYN backlog', method:'SYN Cookie 代理|SYN cookie proxy',
  cause:'服务器回复 SYN/ACK 后等待最后的 ACK。大量未完成的握手占住队列，让新用户无法建连。|After SYN/ACK, the server waits for ACK. Incomplete handshakes crowd out new connections.',
  check:'SYN 增多，握手完成率下降|More SYNs, fewer completed handshakes',
@@ -21,7 +21,7 @@ const lessons = [
  formula:'并发需求约为准入新建速率 × 平均驻留时间。演示使用 30 秒和 1,500 条正常连接，80% 过滤率为示例参数，空闲回收未单独建模。|Concurrent demand is approximated by admitted connections per second × mean residence time. The model assumes 30 seconds, 1,500 baseline connections and 80% filtering. Idle eviction is not modeled separately.'
 },
 {
- name:'ACK Flood', layer:4, ref:'4.4.2', packet:'TCP ACK · :443', normal:'TCP ACK',
+ name:'ACK Flood', layer:4,  packet:'TCP ACK · :443', normal:'TCP ACK',
  target:'状态查找|State lookups', method:'会话状态校验|State validation',
  cause:'大量 ACK 找不到对应连接，反复查表与异常处理占用 CPU。|Unmatched ACKs consume CPU on lookups and exception handling.',
  check:'无会话 ACK 比例升高|Rising unmatched ACK share',
@@ -31,7 +31,7 @@ const lessons = [
  formula:'每包查表一次，正常流量每秒查表 30,000 次。|One lookup per packet plus 30,000 legitimate lookups/s.'
 },
 {
- name:'UDP Flood',layer:4,ref:'5.3',packet:'UDP · 800 B',normal:'UDP · service',
+ name:'UDP Flood',layer:4,packet:'UDP · 800 B',normal:'UDP · service',
  target:'入口带宽|Ingress link',method:'端口策略与限速|Port filtering',
  cause:'UDP 没有建连步骤。大量数据报占满接入链路，正常业务也会丢包。|UDP has no handshake. Datagrams fill the access link and displace legitimate packets.',
  check:'非业务端口流量突增|Unexpected destination ports surge',
@@ -41,7 +41,7 @@ const lessons = [
  formula:'每包 800 字节，按 8 倍换算为比特，加正常 150 Mbit/s，忽略链路开销。|800 bytes per packet × 8 bits/byte plus 150 Mbit/s, excluding link overhead.'
 },
 {
- name:'DNS Request Flood',layer:7,ref:'2.3',packet:'DNS Q · A',normal:'A www.example',
+ name:'DNS Request Flood',layer:7,packet:'DNS Q · A',normal:'A www.example',
  target:'解析预算|DNS processing',method:'分域限速|Zone quotas',
  cause:'集中查询挤占权威服务器的处理时间，同一服务上的其他域也可能超时。|Concentrated queries consume authoritative DNS capacity and delay unrelated zones.',
  check:'单域 QPS 偏离基线|Zone QPS above baseline',
@@ -51,7 +51,7 @@ const lessons = [
  formula:'每次查询计一个处理单位，正常负载为 8,000 QPS。|One unit per query plus 8,000 ordinary queries/s.'
 },
 {
- name:'DNS Reflection',layer:4,ref:'2.4.3',packet:'UDP :53 · QR=1',normal:'DNS · matched reply',
+ name:'DNS Reflection',layer:4,packet:'UDP :53 · QR=1',normal:'DNS · matched reply',
  target:'回包带宽|Reply bandwidth',method:'响应关联|Reply matching',reflect:true,
  cause:'反射器把较大的 DNS 应答送到被冒用地址的主机。受害者没有发出这些查询，入口却被占满。|Resolvers send large replies to a spoofed address. Unsolicited responses fill the victim’s link.',
  check:'应答激增且缺少对应查询|Replies without matching queries',
@@ -61,7 +61,7 @@ const lessons = [
  formula:'每份应答 1,400 字节，另加正常 120 Mbit/s。输入已是反射后的速率。|1,400 bytes per reply plus 120 Mbit/s. Input is measured after reflection.'
 },
 {
- name:'HTTP GET Flood',layer:7,ref:'3.3',packet:'GET /search',normal:'GET /home',
+ name:'HTTP GET Flood',layer:7,packet:'GET /search',normal:'GET /home',
  target:'查询 CPU|Search CPU',method:'接口成本限流|Route budgets',
  cause:'动态搜索请求会触发数据库查询。即使带宽充足，工作线程也可能排满。|Dynamic searches trigger database work. Workers can saturate even with spare bandwidth.',
  check:'搜索频率、后端延迟上升|Search rate and latency increase',
@@ -71,7 +71,7 @@ const lessons = [
  formula:'每次搜索消耗 3 ms CPU，正常业务 1,600 ms/s，8 核预算 8,000 ms/s。|3 CPU ms/search plus 1,600 ms/s of ordinary work on eight cores.'
 },
 {
- name:'HTTP POST Flood',layer:7,ref:'3.4',packet:'POST /orders',normal:'POST /checkout',
+ name:'HTTP POST Flood',layer:7,packet:'POST /orders',normal:'POST /checkout',
  target:'数据库连接池|DB pool',method:'并发准入|Concurrency cap',
  cause:'提交请求触发写事务。连接在事务结束前一直占用，后续用户只能排队。|Writes hold database connections until commit. New transactions queue behind them.',
  check:'写入并发与排队时间上升|Write concurrency and wait rise',
@@ -81,7 +81,7 @@ const lessons = [
  formula:'到达率 × 平均持有 120 ms，加正常 40 个连接，估算稳态并发需求。|Arrival rate × 120 ms average hold plus 40 legitimate connections, at steady state.'
 },
 {
- name:'NTP Reflection',layer:4,ref:'5.1.2',packet:'UDP :123 · reply',normal:'NTP · matched',
+ name:'NTP Reflection',layer:4,packet:'UDP :123 · reply',normal:'NTP · matched',
  target:'时间同步带宽|NTP bandwidth',method:'上游白名单|Upstream allowlist',reflect:true,
  cause:'大量非预期的时间服务应答汇聚到同一地址，挤占其他业务的网络容量。|Unsolicited time service replies converge on one address and crowd out other traffic.',
  check:'非授时源应答突增|Unexpected time sources surge',
@@ -172,7 +172,7 @@ const lessons = [
   "cause": "QUIC 初始握手流量增多时，边缘节点可能消耗更多 CPU 和连接状态。|A surge of QUIC Initial traffic can consume edge CPU and connection state.",
   "check": "观察 Initial 速率、握手完成率和握手资源占用。|Track Initial rates, handshake completion and handshake resource use.",
   "action": "在 QUIC 终止点按需使用 Retry 验证地址可达性，并对新握手和待完成状态分别设上限。|At the QUIC endpoint, use Retry as needed for address validation and cap new handshakes and pending state.",
-  "limit": "地址验证后仍需限速。地址验证前，服务端向该地址发送的字节数不得超过从该地址接收字节数的三倍。|Keep rate limits after validation. RFC 9000 limits bytes sent to unvalidated addresses to three times bytes received.",
+  "limit": "地址验证后仍需限速。地址验证前，服务端向该地址发送的字节数不得超过从该地址接收字节数的三倍。|Keep rate limits after validation. Before address validation, the server may send at most three times the bytes received.",
   "unit": "Initial/s",
   "scale": 50,
   "capacity": 1500,

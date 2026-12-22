@@ -103,22 +103,22 @@ function render(){
    enabled?t(l.action):t('只记录异常，所有流量继续转发。|Observe only. All traffic passes.'),
    t('同等输入下，业务满足率从 |At equal input, service goes from ')+sampleLesson(l,2,intensity,false).served+'% → '+m.served+'%。'.replace('。',en?'.':'。')
  ];
- el('detail').innerHTML=`<h1>${l.name}</h1><small>L${l.layer}${l.ref ? ` · § ${l.ref}` : ""} · ${t(l.target)}${l.layerNote ? " · " + t(l.layerNote) : ""}</small>
+ el('detail').innerHTML=`<h1>${l.name}</h1><small>L${l.layer} · ${t(l.target)}${l.layerNote ? " · " + t(l.layerNote) : ""}</small>
  <p>${t(l.cause)}</p>
  <b class="green">${t('防御原理|DEFENSE')} · ${t(l.method)}</b><p>${t(l.action)}</p>
  <b class="blue">0${step+1} / 06　${view&&defended?t(step===4?'拦截样例|Blocked':'放行样例|Allowed'):t(rows[step][1])}</b><p aria-live="polite">${view&&defended&&policy?t(policy[3]):step===4&&enabled?t('上游过滤 |Upstream filters ')+fmt(m.blocked)+' '+l.unit:explanations[step]}</p>
  <label for="level">${t('攻击峰值|Peak rate')} <b>${fmt(intensity*l.scale)} ${l.unit}</b></label>
  <input type="range" id="level" min="5" max="100" step="5" value="${intensity}">
- <button id="read">${t('原理依据与边界|Sources & limits')}</button>`;
+ <button id="read">${t('防护边界与模型假设|Limits & assumptions')}</button>`;
  el('level').onchange=e=>{intensity=+e.target.value;render();el('level').focus()};
  el('level').oninput=e=>{el('detail').querySelector('label b').textContent=fmt(+e.target.value*l.scale)+' '+l.unit};
  el('read').onclick=()=>{stop();render();document.querySelector('dialog').showModal()};
- el('notes').innerHTML=`<h1>${l.name}</h1>${standards(l.name)}${l.name==='SYN Flood'?'<a href="https://www.modb.pro/db/508081" target="_blank" rel="noopener">'+t('源认证公开节选|Source check excerpt')+'</a>':''}<p>${t(l.limit)}</p>
- ${defenseNotes[l.name] ? `<p>${t(defenseNotes[l.name])}</p><a href="https://cshihong.github.io/2019/05/14/%E5%BA%94%E7%94%A8%E5%B1%82-DNS-HTTP-HTTPS-%E6%94%BB%E5%87%BB%E4%B8%8E%E9%98%B2%E5%BE%A1%E5%8E%9F%E7%90%86/" target="_blank" rel="noopener">${t("应用层防御参考|Application-layer defense reference")}</a>` : ""}
+ el('notes').innerHTML=`<h1>${l.name}</h1><p>${t(l.limit)}</p>
+ ${defenseNotes[l.name] ? `<p>${t(defenseNotes[l.name])}</p>` : ""}
  <b>${t('教学模型 · 仅本地计算|Local illustrative model')}</b>
  <p>${t(l.formula)} ${t('容量|Capacity')} = ${fmt(l.capacity)}. ${t('第 5 步起开启防护时，假设过滤率为 |With protection enabled from step 5, assumed filtering is ')}${Math.round(100*(1-l.pass))}%.</p>
  <p>${t('交互图展示单条路径，指标为独立稳态估计，切换验证方式不改变示例过滤率。按比例分配容量，业务满足率取容量除以需求，上限为 100%。忽略误伤、排队历史和设备开销。检测事件按脚本触发，参数不代表厂商实测。|Traces illustrate individual paths. Switching checks does not change assumed filtering. Served = capacity / demand, capped at 100%, with proportional sharing. Ignores false positives, queue history and overhead. Detection is scripted. No vendor benchmarks.')}</p>
- ${l.ref ? `<a href="https://www.sanmin.com.tw/product/index/006902208" target="_blank" rel="noopener">《华为Anti-DDoS技术漫谈》§ ${l.ref}</a>` : ""}
+ 
  <a href="dashboard.html?v=protocol4">${t('流量报表|Traffic report')}</a>`;
  text('timeline','事件回放|EVENTS');
  el('counter').textContent='0'+(step+1)+' / 06';

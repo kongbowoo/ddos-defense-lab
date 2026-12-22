@@ -3,10 +3,13 @@ const fs = require('node:fs')
 const assert = require('node:assert/strict')
 const source = file => fs.readFileSync(__dirname+'/../frontend/'+file, 'utf8')
 const {lessons,sampleLesson}=require('../frontend/lessons.js')
-const {protocol,standards,defenseTrace,policyExamples}=Function(source('diagram.js')+';return {protocol,standards,defenseTrace,policyExamples}')()
+const {protocol,defenseTrace,policyExamples}=Function(source('diagram.js')+';return {protocol,defenseTrace,policyExamples}')()
 const get=(name,step)=>protocol(lessons.find(l=>l.name===name),step,true).rows
+for(const file of ['architecture.html','index.html','dashboard.html','lab.js','lessons.js','diagram.js','app.js']){
+ assert.doesNotMatch(source(file),/RFC\s*\d+|技术漫谈|§|<a\s[^>]*href=["']https?:/i,file)
+}
 for(const l of lessons){
- assert.ok(standards(l.name).includes('https://'))
+ assert.equal(l.ref,undefined)
  for(let step=0;step<6;step++)for(const on of [true,false]){
   const {rows,actors}=protocol(l,step,on)
   for(const [a,b,msg] of rows){
