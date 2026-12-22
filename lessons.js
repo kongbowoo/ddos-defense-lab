@@ -11,7 +11,7 @@ const lessons = [
  formula:'未完成 SYN/s × 平均等待 4 秒，另加 100 个正常半连接。|Pending SYN/s × 4 seconds of waiting plus 100 legitimate half-open connections.'
 },
 {
- name:'TCP Connection Flood', layer:4, packet:'TCP ACK', normal:'SYN → SYN/ACK → ACK',
+ name:'TCP Connection Flood', layer:4, packet:'TCP · ESTABLISHED', normal:'SYN → SYN/ACK → ACK',
  target:'已建立连接容量|Established connection capacity', method:'并发连接限制与空闲回收|Connection limits and idle expiry',
  cause:'会话完成三次握手后，仍会占用套接字、文件描述符和连接跟踪条目。并发需求过高时，合法连接可能被拒绝。|Established connections can exhaust sockets and tracking state.',
  check:'握手仍能完成，但已建立连接数、空闲连接占比或套接字占用异常上升|Established or idle sessions surge',
@@ -216,3 +216,4 @@ function sampleLesson(lesson, step, intensity, enabled) {
    served:Math.min(100,Math.round(100*lesson.capacity/demand))};
 }
 if(typeof module !== 'undefined') module.exports={lessons,sampleLesson};
+

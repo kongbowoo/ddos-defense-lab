@@ -4,7 +4,7 @@ const profiles={
  'TCP Connection Flood':[1600,30,2500000,'并发连接','Sessions'],
  'UDP Flood':[800,1,1000000,'pps','pps'],
  'HTTP Flood':[2000,1,80000,'RPS','RPS'],
- 'HTTPS Flood':[4500,1,30000,'TLS 握手/s','TLS/s'],
+ 'HTTPS Flood':[4500,1,30000,'HTTPS 请求/s','HTTPS RPS'],
  'DNS Flood':[100,1,1500000,'QPS','QPS'],
  'DNS Random Subdomain':[100,.9,500000,'未命中/s','Miss/s'],
  'QUIC Flood':[1250,1,120000,'Initial/s','Initial/s']
@@ -13,14 +13,14 @@ function estimate(scenario,ingress,attack,detected,q){
  const [bytes,multiplier,budget]=profiles[scenario]
  const normal=ingress-attack
  const policy=q.get('policy'),filter=detected&&q.get('enabled')==='true'&&policy!=='observe'
- const ratio=!filter?0:policy==='limit'?Math.max(0,1-Number(q.get('threshold'))/attack):Number(q.get('detection'))/100
+ const ratio=!filter||attack<=0?0:policy==='limit'?Math.max(0,1-Number(q.get('threshold'))/attack):Number(q.get('detection'))/100
  const falseRate=filter?Number(q.get('falseRate'))/100:0
  const blocked=attack*ratio,residual=attack-blocked,falseDrop=normal*falseRate
  const forwarded=normal-falseDrop+residual
  const attackEvents=residual*1e9/(8*bytes)
  const link=Number(q.get('link')),scrub=Number(q.get('scrub'))
  const demand=budget*.2*(1-falseRate)+attackEvents*multiplier
- const delivery=(1-falseRate)*Math.min(1,scrub/ingress,link/forwarded,budget/demand)
+ const delivery=(1-falseRate)*Math.min(1,ingress?scrub/ingress:1,forwarded?link/forwarded:1,demand?budget/demand:1)
  return {ingress,attack,detected,normal,blocked,residual,falseDrop,falseRate,forwarded,delivery,demand,budget,attackEvents,bytes}
 }
 function modelInfo(x){
@@ -129,7 +129,7 @@ function render(){
  const rows=windowRows(),x=rows.at(-1)
  $('csv').disabled=!x
  $('coverage').textContent=tr('模拟数据 · ','Simulated · ')+rows.length+tr(' 个样本',' samples')
- if(!x){for(const id of ['metrics','chart','stack','parts','stats'])$(id).replaceChildren();return}
+ if(!x){$('resource').textContent='—';$('status').textContent=tr('等待采样','Waiting for sample');$('assumptions').textContent='';for(const id of ['metrics','chart','stack','parts','stats'])$(id).replaceChildren();return}
  modelInfo(x)
  const sorted=rows.map(r=>r.ingress).sort((a,b)=>a-b)
  const mean=k=>rows.reduce((sum,r)=>sum+r[k],0)/rows.length
@@ -154,7 +154,7 @@ $('range').onchange=render
 $('rate').oninput=()=>$('rv').value=$('rate').value
 $('threshold').oninput=()=>$('tv').value=$('threshold').value
 for(const id of ['scenario','policy','enabled','threshold','rate'])$(id).onchange=()=>{
- if(id==='scenario'){samples.length=0;render();tick()}
+ if(id==='scenario'){samples.length=0;last=null;cursor=null;render();tick()}
  const value=id==='enabled'?($(id).checked?'ON':'OFF'):$(id).value
  log('更新'+({scenario:'场景',policy:'策略',enabled:'防护',threshold:'阈值',rate:'强度'})[id]+' · '+value,'Changed '+id+' · '+value)
 }
@@ -175,12 +175,17 @@ async function tick(){
  try{
  const scenario=$('scenario').value
  const q=new URLSearchParams({detection:$('detection').value,falseRate:$('falseRate').value,link:$('link').value,scrub:$('scrub').value,intensity:running?$('rate').value:0,threshold:$('threshold').value,enabled:$('enabled').checked,policy:$('policy').value});
-const normal = 1.2 + Math.random() * 0.5;
-const attack = Number(q.get('intensity')) * (0.85 + Math.random() * 0.3);
-const detected = attack > Number(q.get('threshold'));
-const x={ingress:normal+attack,attack,detected};
+ let x
+ if(document.body.dataset.sampling==='local'||location.protocol==='file:'){
+  const normal=1.2+Math.random()*.5, attack=Number(q.get('intensity'))*(.85+Math.random()*.3)
+  x={ingress:normal+attack,attack,detected:attack>Number(q.get('threshold'))}
+ }else{
+  const res=await fetch('/api/sample?'+q)
+  if(!res.ok)throw Error('API')
+  x=await res.json()
+ }
 
- if(scenario!==$('scenario').value)return
+ if(scenario!==$('scenario').value||q.get('policy')!==$('policy').value||q.get('enabled')!==String($('enabled').checked)||Number(q.get('intensity'))!==(running?Number($('rate').value):0))return
  samples.push({...Object.fromEntries(q),...estimate(scenario,x.ingress,x.attack,x.detected,q),scenario,time:Date.now()})
  while(samples[0].time<Date.now()-900000)samples.shift()
  if(last!==x.detected){log(x.detected?'检测到异常':'正常监控',x.detected?'Anomaly detected':'Normal traffic');last=x.detected}

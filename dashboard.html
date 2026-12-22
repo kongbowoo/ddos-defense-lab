@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>流量报表 · DDoS Defense Lab</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&amp;family=JetBrains+Mono:wght@400..800&amp;display=swap">
-<link rel="stylesheet" href="lab.css?v=typography-split"><body class="dashboard"><div class="viewport-content"><header>
+<link rel="stylesheet" href="lab.css?v=typography-split"><body class="dashboard" data-sampling="local"><div class="viewport-content"><header>
 <svg width="44" height="48" viewBox="0 0 44 48" fill="#174ec4" aria-hidden="true">
 <path d="M22 2 41 9V23Q40 36 22 46Q4 36 3 23V9Z"/>
 <path stroke="white" stroke-width="3" fill="none" d="m11 17 11-5 11 5-11 5zM11 23l11 5 11-5M11 29l11 5 11-5"/>
@@ -25,7 +25,7 @@
 <label><span data-cn="过滤期间误杀率" data-en="False drops when filtering"></span> <select id="falseRate"><option>0</option><option>0.5</option><option>1</option><option>3</option></select> %</label>
 <label><span data-cn="清洗容量" data-en="Scrubbing"></span> <select id="scrub"><option>5</option><option>10</option><option selected>25</option></select> Gbps</label>
 <label><span data-cn="下游链路" data-en="Downstream"></span> <select id="link"><option selected>5</option><option>10</option><option>25</option></select> Gbps</label>
-</div><p id="assumptions"></p><p data-cn="过滤使用设定识别率。限速将异常带宽截到检测阈值。切换场景重置统计窗口。仅模拟，无真实流量。" data-en="Filtering uses the selected rate. Policing caps anomalous traffic at the threshold. Changing scenarios resets statistics. Simulation only."></p></dialog></div><script src="./app.js?v=protocol4"></script><script defer src="fit.js?v=shared2"></script><link rel="stylesheet" href="ui.css?v=square3"><script defer src="ui.js?v=report1"></script><style>
+</div><p id="assumptions"></p><p data-cn="过滤使用设定识别率。限速将异常带宽截到检测阈值。切换场景重置统计窗口。仅模拟，无真实流量。" data-en="Filtering uses the selected rate. Policing caps anomalous traffic at the threshold. Changing scenarios resets statistics. Simulation only."></p></dialog></div><script src="./app.js?v=review12"></script><script defer src="fit.js?v=shared2"></script><link rel="stylesheet" href="ui.css?v=review12"><script defer src="ui.js?v=review12"></script><style>
 .dashboard .reportHead,.trendTitle,#legendReport{display:flex;align-items:center;gap:14px}
 .reportHead h1{margin:0;font:700 18px var(--sans)}
 #coverage{margin-right:auto}
