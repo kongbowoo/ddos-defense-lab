@@ -160,8 +160,16 @@ function protocol(l,phase,enabled){
   ...(guard?[[1,1,'未知隧道 · 拒绝|Unknown tunnel']]:[[1,2,'GTP-U · G-PDU'],[2,2,'查找隧道上下文|Tunnel lookup']]))
  if(name==='DNS Request Flood')return flow([user,'DNS 防护|DNS edge','解析器|Resolver'],[0,1,'DNS · A'],[1,1,'按域统计 QPS|Per-zone QPS'],
   ...(guard?[[1,1,'拒绝超额查询|Drop excess']]:[[1,2,'DNS · A'],[2,1,'DNS reply'],[1,0,'DNS reply']]))
- if(name.startsWith('HTTP')){
-  const verb=name==='HTTP POST Flood'?'POST /orders':name==='HTTPS Flood'?'GET /api':'GET /search'
+ if(name==='HTTP GET Flood'||name==='HTTP POST Flood'){
+  const post=name==='HTTP POST Flood',request=post?'POST /orders':'GET /search'
+  const check=post?'身份与写入配额|Write quota':'查询配额|Search quota'
+  const work=post?'执行写事务|Write transaction':'执行查询|Run query'
+  return flow([user,'HTTP 代理|HTTP proxy','源站|Origin'],[0,1,request],
+   ...(enabled&&phase>=4?[[1,1,check]]:[]),
+   ...(guard?[[1,0,'HTTP 429']]:[[1,2,request],[2,2,work],[2,1,'HTTP 200'],[1,0,'HTTP 200']]))
+ }
+ if(name==='HTTPS Flood'){
+  const verb='GET /api'
   return flow([user,'TLS 代理|TLS proxy','源站|Origin'],[0,1,'ClientHello'],[1,0,'ServerHello + …'],[0,1,'Finished'],[0,1,verb],[1,1,'检查请求预算|Request quota'],
    ...(guard?[[1,0,'HTTP 429']]:[[1,2,verb],[2,1,'HTTP 200'],[1,0,'HTTP 200']]))
  }
