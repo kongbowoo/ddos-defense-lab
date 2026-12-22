@@ -134,7 +134,7 @@ function protocol(l,phase,enabled){
  }
  if(name==='TCP Connection Flood'){
   if(!guard)return flow([user,edge,target],...tcp,[2,2,base?'正常会话|Active session':'空闲连接累积|Idle sessions grow'])
-  return flow([user,'接入代理|Proxy',target],[0,1,'SYN'],[1,0,'SYN/ACK'],[0,1,'ACK'],[1,1,'ESTABLISHED'],[1,1,'超出并发预算|Over quota'],[1,0,'FIN/ACK'],[0,1,'ACK'],[1,1,'未建立回源连接|No upstream leg'])
+  return flow([user,'接入代理|Proxy',target],[0,1,'SYN'],[1,0,'SYN/ACK'],[0,1,'ACK'],[1,1,'ESTABLISHED'],[1,1,'并发连接数超限|Connection limit hit'],[1,0,'FIN/ACK'],[0,1,'ACK'],[1,1,'未建立回源连接|No upstream leg'])
  }
  if(name==='ACK Flood')return flow([user,edge,target],[0,1,'TCP ACK'],[1,1,base?'状态与窗口匹配|State and window OK':'无匹配状态|No matching state'],...(guard?[[1,1,'超限丢弃|Drop excess']]:[[1,2,'TCP ACK'],[2,2,'TCP 状态检查|TCP state check']]))
  if(l.reflect){
@@ -154,7 +154,7 @@ function protocol(l,phase,enabled){
    ...(!base&&!lease?[[2,2,'请求处理负载上升|Request load rises']]:[[0,2,'DHCPREQUEST · UDP 68 → 67'],[2,0,'DHCPACK · UDP 67 → 68'],[2,2,'租约生效|Lease active']]))
  }
  if(name==='QUIC Flood')return flow([user,'QUIC 端点|QUIC endpoint','应用|Application'],[0,1,'Initial · ClientHello'],
-  ...(guard?[[1,0,'Retry · Token'],[0,1,'Initial + Token'],[1,1,'验证地址与预算|Check token + quota']]:[]),
+  ...(guard?[[1,0,'Retry · Token'],[0,1,'Initial + Token'],[1,1,'地址验证与握手限速|Token and rate check']]:[]),
   ...(!base&&!guard?[[1,1,'待完成握手累积|Pending handshakes']]:[[1,0,'Initial + Handshake'],[0,1,'Handshake · Finished'],[1,1,'握手完成|Handshake ready'],[1,2,'应用数据|App data']]))
  if(name.startsWith('GTP'))return flow([base?'接入节点|gNB':'异常对端|Peer','用户面网关|Gateway','UPF'],[0,1,'G-PDU · UDP 2152'],[1,1,'对端与 TEID|Peer + TEID'],
   ...(guard?[[1,1,'未知隧道 · 拒绝|Unknown tunnel']]:[[1,2,'GTP-U · G-PDU'],[2,2,'查找隧道上下文|Tunnel lookup']]))
@@ -162,7 +162,7 @@ function protocol(l,phase,enabled){
   ...(guard?[[1,1,'拒绝超额查询|Drop excess']]:[[1,2,'DNS · A'],[2,1,'DNS reply'],[1,0,'DNS reply']]))
  if(name==='HTTP GET Flood'||name==='HTTP POST Flood'){
   const post=name==='HTTP POST Flood',request=post?'POST /orders':'GET /search'
-  const check=post?'身份与写入配额|Write quota':'查询配额|Search quota'
+  const check=post?'检查写入并发数|Check active writes':'查询速率检查|Check search rate'
   const work=post?'执行写事务|Write transaction':'执行查询|Run query'
   return flow([user,'HTTP 代理|HTTP proxy','源站|Origin'],[0,1,request],
    ...(enabled&&phase>=4?[[1,1,check]]:[]),
@@ -170,7 +170,7 @@ function protocol(l,phase,enabled){
  }
  if(name==='HTTPS Flood'){
   const verb='GET /api'
-  return flow([user,'TLS 代理|TLS proxy','源站|Origin'],[0,1,'ClientHello'],[1,0,'ServerHello + …'],[0,1,'Finished'],[0,1,verb],[1,1,'检查请求预算|Request quota'],
+  return flow([user,'TLS 代理|TLS proxy','源站|Origin'],[0,1,'ClientHello'],[1,0,'ServerHello + …'],[0,1,'Finished'],[0,1,verb],[1,1,'请求速率检查|Check request rate'],
    ...(guard?[[1,0,'HTTP 429']]:[[1,2,verb],[2,1,'HTTP 200'],[1,0,'HTTP 200']]))
  }
  return flow([user,edge,target],[0,1,'UDP'],[1,1,'端口与速率检查|Port and rate'],guard?[1,1,'超限丢弃|Drop excess']:[1,2,'UDP'])
@@ -200,15 +200,15 @@ const policyExamples={
  ],
  'DNS Request Flood':[
   ['dns','递归 DNS · TCP 验证|Recursive DNS · TCP','在递归服务入口示例中，设备以 TC=1 的 UDP 应答提示客户端改用 TCP。代理校验 TCP 重试后才转交查询。|The edge signals truncation with TC=1. A TCP retry is verified before the proxy forwards the query to the resolver.','仅适合支持 TCP 重试的客户端。TCP 不可达时正常用户也可能失败。|Legitimate clients may fail if TCP is unavailable.'],
-  ['zone','按域限速|Zone quota','按域名统计查询速率，只限制超出配额的请求。|Count queries by zone and limit excess traffic.','按域限速不等同于源认证。|A zone quota does not verify source reachability.']
+  ['zone','按域名限速|DNS rate limit','按域名统计查询速率，仅限制超过速率上限的请求。|Count queries by zone and limit excess traffic.','按域限速不等同于源认证。|Rate limiting by zone does not verify source reachability.']
  ],
  'HTTP GET Flood':[
-  ['get','302 重定向|302 redirect','浏览器收到 302 后访问验证地址。代理校验返回的标记，临时授权，再将原资源请求送达源站。|A browser follows a 302 to a verification URL. The proxy validates the token and admits a subsequent request for the original resource.','仅示意浏览器场景。能跟随跳转不代表真人，认证后仍需限流。|Following a redirect does not prove a human is present. Retain quotas.'],
-  ['quota','按请求限速|Request quota','超出路由配额时由代理向客户端返回 HTTP 429。|The proxy returns HTTP 429 for excess requests.','需能读取 HTTP。|HTTP visibility required.']
+  ['get','302 重定向|302 redirect','浏览器收到 302 后访问验证地址。代理校验返回的标记，临时授权，再将原资源请求送达源站。|A browser follows a 302 to a verification URL. The proxy validates the token and admits a subsequent request for the original resource.','仅示意浏览器场景。能跟随跳转不代表真人，认证后仍需限流。|Following a redirect does not prove a human is present. Keep rate limits.'],
+  ['limit','请求速率限制|Request rate limit','接口请求速率超过上限时，代理向客户端返回 HTTP 429。|The proxy returns HTTP 429 for excess requests.','需能读取 HTTP。|HTTP visibility required.']
  ],
  'HTTP POST Flood':[
   ['post','307 与 Cookie|307 + Cookie','代理在提交前返回 307 和 Cookie。浏览器保留 POST 方法及请求体，代理验证后只向源站提交一次。|The proxy responds before forwarding. The browser preserves POST and the body. Only the verified request reaches the origin.','限可安全重发请求体的浏览器；跨域或已提交的写请求不能照搬。|Use only with replayable bodies before origin processing, not arbitrary APIs.'],
-  ['quota','写入配额|Write quota','执行写入前核对身份和配额，超限返回 429。|Check identity and quota before writing. Return 429 on excess.','对已提交操作应使用幂等机制。|Protect committed operations with idempotency.']
+  ['limit','写入并发限制|Concurrent write limit','代理校验身份。该用户的并发写入数达到上限时，新请求返回 HTTP 429。|Verify identity and return HTTP 429 when the per-user concurrent write limit is reached.','对已提交操作应使用幂等机制。|Protect committed operations with idempotency.']
  ]
 }
 function challenge(kind,ok){
@@ -249,12 +249,12 @@ function defenseTrace(l,phase,enabled,kind){
  if(auth)return auth
  const flow=(actors,...rows)=>({actors,rows})
  if(l.name==='QUIC Flood'&&!ok)return flow(['客户端|Client','QUIC 端点|QUIC endpoint','应用|App'],[0,1,'Initial'],[1,0,'Retry · Token'],[1,1,'无有效重试|No valid retry'],[1,1,'未交付应用|Not delivered'])
- if(l.name==='TCP Connection Flood'&&ok)return flow(['客户端|Client','接入代理|Proxy','源站|Origin'],[0,1,'SYN'],[1,0,'SYN/ACK'],[0,1,'ACK'],[1,1,'配额允许|Within quota'],[1,2,'SYN'],[2,1,'SYN/ACK'],[1,2,'ACK'],[1,1,'双侧已建立|Both legs ready'])
+ if(l.name==='TCP Connection Flood'&&ok)return flow(['客户端|Client','接入代理|Proxy','源站|Origin'],[0,1,'SYN'],[1,0,'SYN/ACK'],[0,1,'ACK'],[1,1,'并发连接数未超限|Below connection cap'],[1,2,'SYN'],[2,1,'SYN/ACK'],[1,2,'ACK'],[1,1,'双侧已建立|Both legs ready'])
  if(l.reflect&&ok){
   const dns=l.name==='DNS Reflection',q=dns?'DNS query':'NTP request',a=dns?'DNS reply':'NTP reply'
   return flow(['受保护端|Protected host','防护设备|Anti-DDoS','服务端|Server'],[0,1,q],[1,1,'记录查询|Track request'],[1,2,q],[2,1,a],[1,1,dns?'匹配端点、ID、问题|Tuple, ID, question':'匹配对端与请求|Peer + request'],[1,0,a])
  }
  if(l.name.startsWith('DHCP')&&ok)return flow(['新客户端|Client','接入交换机|Switch','DHCP 服务器|Server'],
-  [0,1,'DHCPDISCOVER'],[1,1,'端口配额允许|Within port quota'],[1,2,'DHCPDISCOVER'],[2,1,'DHCPOFFER'],[1,0,'DHCPOFFER'],[0,1,'DHCPREQUEST'],[1,2,'DHCPREQUEST'],[2,1,'DHCPACK'],[1,0,'DHCPACK'])
+  [0,1,'DHCPDISCOVER'],[1,1,'端口请求速率未超限|Port rate within limit'],[1,2,'DHCPDISCOVER'],[2,1,'DHCPOFFER'],[1,0,'DHCPOFFER'],[0,1,'DHCPREQUEST'],[1,2,'DHCPREQUEST'],[2,1,'DHCPACK'],[1,0,'DHCPACK'])
  return protocol(l,phase,enabled)
 }

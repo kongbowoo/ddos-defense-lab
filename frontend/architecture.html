@@ -68,7 +68,7 @@
 <div class="cap" id="sample"></div><div class="pad" id="packet"></div>
 <small class="pad" style="margin-top:auto" id="note"></small></div>
 </div></div>
-<script src="diagram.js?v=clean8"></script><script>
+<script src="diagram.js?v=limits10"></script><script>
 const $=id=>document.getElementById(id)
 let en=location.hash==='#en'
 document.documentElement.lang=en?'en':'zh-CN'
@@ -84,7 +84,7 @@ const proxySteps=[
  ['端口接入|TCP listener','shop.example 指向高防 IP。四层代理按目的 IP 和 TCP 端口转发，网站证书部署在源站。|DNS points to the VIP. The L4 proxy selects by IP and port. The origin holds the website certificate.'],
  ['建立 TCP 连接|TCP connections','代理分别建立客户端和回源 TCP 连接。TLS 字节原样转发，客户端直接验证源站证书。|Two TCP connections carry one TLS session. The client verifies the origin certificate.'],
  ['连接数激增|Connection surge','大量新连接占用连接表。代理可以统计新建速率和并发量，但看不到加密的 HTTP 路径。|New connections consume state. The proxy can count connections but cannot read encrypted HTTP paths.'],
- ['连接限速|Connection limits','按连接速率和并发上限拒绝异常连接。此模式不能对单个 URL 设置请求配额。|Reject excess connections using rate and concurrency limits. Encrypted URLs cannot be limited individually here.'],
+ ['连接限速|Connection limits','按连接速率和并发上限拒绝异常连接。此模式不能对单个 URL 限制请求速率。|Reject excess connections using rate and concurrency limits. Encrypted URLs cannot be limited individually here.'],
  ['端口转发|Port mapping','所有发往 VIP 的 TCP 443 连接都映射到同一源站。切换请求路径不会改变转发目标。|All connections to VIP port 443 map to the same origin regardless of the HTTP path.'],
  ['密文返回|TLS passthrough','源站处理请求并加密响应。代理只转发字节流，不能读取 HTTP 状态码。|The origin encrypts the response. The proxy relays ciphertext without seeing HTTP status codes.']
 ],[
@@ -120,7 +120,7 @@ function distributed(){
  ['监测出口|Monitor egress','运营商在接入侧统计发往受保护地址的流量。|The provider measures traffic toward the protected IP.'],
  ['异常上升|Traffic surge','策略生效前，异常流量仍占用骨干和目的侧带宽。|Before enforcement the surge consumes transit capacity.'],
  ['分发规则|Distribute rules','运营商在授权域内用 BGP FlowSpec 发布匹配规则。接入路由器验证后安装。|The provider distributes FlowSpec rules internally. Access routers validate them before installation.'],
- option?['近源限速|Police traffic','在接入侧限制匹配流量，限额内的流量仍可进入骨干。|Access policing allows matching traffic within the rate budget.']:['近源丢弃|Discard at access','匹配流量在进入骨干前被丢弃。其他业务沿正常路径转发。|Matching traffic stops before transit. Other packets follow normal routes.'],
+ option?['近源限速|Police traffic','在接入侧限制匹配流量，限额内的流量仍可进入骨干。|Access policing allows matching traffic within the rate limit.']:['近源丢弃|Discard at access','匹配流量在进入骨干前被丢弃。其他业务沿正常路径转发。|Matching traffic stops before transit. Other packets follow normal routes.'],
  ['撤销规则|Withdraw rule','流量恢复并经过观察期后撤销规则。近源过滤需要上游配合。|Withdraw after a quiet period. This requires provider cooperation.']]
  stages[5]=[
  ['多点宣告|Advertisements','三个站点通过 BGP 宣告同一受保护前缀。|Two sites advertise the same protected prefix via BGP.'],
