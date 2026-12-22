@@ -65,7 +65,7 @@ const lessons = [
  target:'查询 CPU|Search CPU',method:'接口成本限流|Route budgets',
  cause:'动态搜索请求会触发数据库查询。即使带宽充足，工作线程也可能排满。|Dynamic searches trigger database work. Workers can saturate even with spare bandwidth.',
  check:'搜索频率、后端延迟上升|Search rate and latency increase',
- action:'在 TLS 终止后按路由和会话累计开销。对超额请求返回 429，把查询预算留给其他用户。|After TLS termination, meter route and session costs. Return 429 for excess work.',
+ action:'HTTP 代理按路由和会话累计开销。对超额请求返回 429，把查询预算留给其他用户。|Meter route and session costs. Return 429 for excess work.',
  limit:'共享会话或促销高峰可能被误判。缓存只能复用语义相同且允许共享的结果。|Shared sessions can be misclassified. Cache only equivalent, shareable responses.',
  unit:'RPS',scale:100,capacity:8000,cost:3,base:1600,pass:.18,
  formula:'每次搜索消耗 3 ms CPU，正常业务 1,600 ms/s，8 核预算 8,000 ms/s。|3 CPU ms/search plus 1,600 ms/s of ordinary work on eight cores.'

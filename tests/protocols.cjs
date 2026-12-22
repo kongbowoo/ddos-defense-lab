@@ -57,3 +57,14 @@ for(const [name, options] of Object.entries(policyExamples)){
   }
  }
 }
+
+for(const method of ['GET','POST']){
+ const l=lessons.find(item=>item.name==='HTTP '+method+' Flood')
+ for(const [kind] of policyExamples[l.name])for(const on of [false,true])for(let phase=0;phase<6;phase++){
+  const trace=defenseTrace(l,phase,on,kind)
+  assert.doesNotMatch(JSON.stringify(trace),/TLS|ClientHello|ServerHello|Finished/)
+  assert.ok(trace.rows[0][2].startsWith(method+' '))
+  if(on&&phase===4)assert.ok(trace.rows.every(([a,b])=>a!==2&&b!==2))
+ }
+}
+assert.equal(get('HTTPS Flood',0)[0][2],'ClientHello')
