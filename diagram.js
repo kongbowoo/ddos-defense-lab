@@ -119,31 +119,6 @@ function topology(l,m,t,playing,speed) {
 }
 // Each trace is an independent example for the selected lifecycle phase.
 // A self-event is a local observation, never a packet on the wire.
-const sources={
- 'SYN Flood':['9293#3.5','9293#3.10.7.3','4987#3.6'],
- 'TCP Connection Flood':['9293#3.5','9293#3.6'],
- 'ACK Flood':['9293#3.10.7'],
- 'UDP Flood':['768'],
- 'DNS Request Flood':['1034#4.3.2','1035#4.1','7766#5'],
- 'DNS Reflection':['1035#4.1.1','5452#9.1'],
- 'NTP Reflection':['5905#3'],
- 'HTTP GET Flood':['9110#15.4.3','6585#4'],
- 'HTTP POST Flood':['9110#15.4.8','9110#9.2.2'],
- 'HTTPS Flood':['8446#2','6585#4'],
- 'ARP Flood':['826'],
- 'DHCP Flood':['2131#3.1'],
- 'DHCP Starvation':['2131#4.3.1'],
- 'QUIC Flood':['9000#8.1','9000#17.2.5'],
- 'GTP Flood (GTP-U)':['GTP']
-}
-function standards(name){
- return sources[name].map(key=>{
-  const [r,sec]=key.split('#')
-  const url=r==='GTP'?'https://www.etsi.org/deliver/etsi_ts/129200_129299/129281/17.05.00_60/ts_129281v170500p.pdf':
-   'https://www.rfc-editor.org/rfc/rfc'+r+'.html'+(sec?'#section-'+sec:'')
-  return '<a target="_blank" rel="noopener" href="'+url+'">'+(r==='GTP'?'3GPP TS 29.281 §5':'RFC '+r+(sec?' §'+sec:''))+'</a>'
- }).join(' ')
-}
 function protocol(l,phase,enabled){
  const name=l.name,base=phase===0||(phase===5&&enabled&&name!=='SYN Flood'&&name!=='QUIC Flood'),guard=!base&&enabled&&phase>=4
  const user=base?'客户端|Client':'请求端|Peer'

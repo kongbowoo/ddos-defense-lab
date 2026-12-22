@@ -68,7 +68,7 @@
 <div class="cap" id="sample"></div><div class="pad" id="packet"></div>
 <small class="pad" style="margin-top:auto" id="note"></small></div>
 </div></div>
-<script src="diagram.js?v=protocol4"></script><script>
+<script src="diagram.js?v=clean8"></script><script>
 const $=id=>document.getElementById(id)
 let en=location.hash==='#en'
 document.documentElement.lang=en?'en':'zh-CN'
@@ -145,9 +145,7 @@ function details(row,set){
  near?[['Destination','192.0.2.100'],['Control',nearName()],['Enforcement','Access B'],['Action',step===4?(option===1?"LIMIT":option===3?"SCRUB":"DROP"):'—']]:
  [['Source',step===6?'192.0.2.100':'198.51.100.7'],['Destination',step===6?'198.51.100.7':'192.0.2.100'],['Path',step===6?'Direct':step===5?tunnel:step?'PoP A':'—']]
  $('packet').innerHTML=fields.map(([k,v])=>'<div><small>'+k+'</small><code>'+t(v)+'</code></div>').join('')
- const ref=edge?['Cloudflare · DDoS','developers.cloudflare.com/ddos-protection/about/']:near&&option>1?['RFC 7999','www.rfc-editor.org/rfc/rfc7999.html']:near?['RFC 8955','www.rfc-editor.org/rfc/rfc8955.html']:['Cloudflare · Magic Transit','developers.cloudflare.com/magic-transit/about/']
  if(near&&(option===2||option===3))return set('note','接入网内策略示例|Access network example')
- $('note').innerHTML='<a target="_blank" rel="noopener" href="https://'+ref[1]+'">'+ref[0]+' ↗</a>'
 }
 
 const families=['串联防护|Inline protection','旁路清洗|Traffic diversion','高防代理|DDoS proxy','边缘防护|Edge protection','分布式清洗|Distributed scrubbing','近源防护|Near-source defense']
@@ -274,7 +272,6 @@ function render(){
  }
  let [name,desc]=list[step]
  if(returning&&!proxy&&mode<3)desc=option===2?'清洗后的报文从专用接口进入边界路由器。先匹配回注口和目的 IP，将下一跳指定为核心。若策略失效且回退到引流 /32，可能形成环路。|Clean packets return to a dedicated edge interface. PBR sends matching traffic to the core. Falling back to the diversion /32 can loop.':option?'GRE 外层发往核心端点。预留封装 MTU，核心解封装后查独立路由表，绕开引流 /32。|Allow MTU headroom for GRE. The core decapsulates and uses a separate table without the diversion route.':'出口与核心位于回注 VLAN 20。重写 MAC，保留原 IP 地址。核心回注表不含引流 /32，防止回环。|VLAN 20 leads to the core. Rewrite MACs, retain IPs and use a core table without the diversion /32.'
- $('note').innerHTML=t('参考 RFC |RFC ')+(proxy?['9293','8446','6585']:['4271','1812','2784']).map(n=>'<a style="border:0;padding:0;font-size:12px" target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc'+n+'.html">'+n+'</a>').join(' / ')
  if(branch&&option===3&&returning)desc='清洗出口接入独立 VRF，查表时仅匹配客户前缀。回注表不导入引流路由。|The return interface uses a separate VRF with the customer route and no diversion route.'
  if(branch&&trigger===3&&step===1)desc='仅公网入口匹配目标 IP，其他报文按常规路由转发。|Only matching packets at the WAN interface are redirected.'
  $('info').innerHTML='<b>'+t(name)+'</b>'+t(desc)
@@ -288,7 +285,6 @@ function render(){
  }
  if(proxy&&option===2){
   $('lookup').hidden=true
-  set('note','UDP 映射示例 · RFC 768|UDP example · RFC 768')
   set('tableTitle','UDP 转发表|UDP mapping')
   $('routes').innerHTML=row(['VIP','UDP','后端|Backend'],false,'th')+row([vip,'9000','192.0.2.100:9000'],true)
   $('packet').innerHTML=[['UDP',reply?'9000 → 52341':returning?'41000 → 9000':'52341 → 9000'],['From',reply?vip:returning?origin:client],['To',reply?client:returning?'192.0.2.100':vip]].map(([k,v])=>'<div><small>'+k+'</small><code>'+v+'</code></div>').join('')
