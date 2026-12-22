@@ -1,3 +1,4 @@
+const scrubberLabel='清洗设备|Scrubber'
 // Distinguish people and compromised endpoints even without color.
 function clientUser(color) {
  return `<g stroke="${color}" stroke-width="2.3" stroke-linejoin="round" fill="var(--panel)">
@@ -101,7 +102,7 @@ function topology(l,m,t,playing,speed) {
    node(74,57,clientUser(blue),client,arp?'VLAN 10':'Client',blue)+
    node(74,238,botnet(red),src,arp?'VLAN 10':t('异常请求|Request'),red)+
    node(260,242,arp?monitor(blue):rack(red),peer,arp?'VLAN 10':t('反射应答|Reply'),arp?blue:red)+
-   node(468,148,gateway,t(l.edge||'Anti-DDoS'),arp?'VLAN 10':t('应答关联|Match'),shield)+
+   node(468,148,gateway,t(l.edge||scrubberLabel),arp?'VLAN 10':t('应答关联|Match'),shield)+
    node(682,148,rack(blue),arp?t('网关|Gateway'):t('受保护端|Victim'),arp?'VLAN 10':'203.0.113.8',blue)
  }
  return `<style>@keyframes travel{to{offset-distance:100%}from{offset-distance:0%}}@media(prefers-reduced-motion:reduce){g{animation:none!important}}</style>
@@ -111,7 +112,7 @@ function topology(l,m,t,playing,speed) {
  ${m.passed?wire('M436 192 H643',red,m.filtering?1:5):''}
  ${node(82,65,gtp?rack(blue):clientUser(blue),client,dhcp?'0.0.0.0':gtp?'GTP-U':'192.0.2.10',blue)}
  ${node(82,252,l.reflect?[-26,25,0].map((x,i)=>`<g transform="translate(${x} ${i===2?6:-16}) scale(.62)">${rack(red)}</g>`).join(''):botnet(red),l.reflect?t('反射服务器|Reflectors'):gtp?t('异常对端|Peer'):t('僵尸网络|Botnet'),dhcp?'0.0.0.0':gtp?'GTP-U':'198.51.100.0/24',red)}
- ${node(393,160,gateway,l.edge?t(l.edge):'Anti-DDoS',m.filtering?t('清洗中|FILTERING'):t('观察中|OBSERVING'),shield)}
+ ${node(393,160,gateway,t(l.edge||scrubberLabel),m.filtering?t('清洗中|FILTERING'):t('观察中|OBSERVING'),shield)}
  ${node(676,160,rack(m.load>100?red:blue),t(l.origin||'业务服务器|Origin'),'203.0.113.8',m.load>100?red:blue)}
  <text x="534" y="151" font-size="14" font-weight="bold" fill="var(--green)">${t('业务流量|Service')}</text>
  <text x="202" y="300" font-size="13" fill="var(--red)">${m.rate?l.packet:t('待机|Idle')}</text>
@@ -122,7 +123,7 @@ function topology(l,m,t,playing,speed) {
 function protocol(l,phase,enabled){
  const name=l.name,base=phase===0||(phase===5&&enabled&&name!=='SYN Flood'&&name!=='QUIC Flood'),guard=!base&&enabled&&phase>=4
  const user=base?'客户端|Client':'请求端|Peer'
- const edge='防护设备|Edge', target='服务器|Server'
+ const edge=scrubberLabel, target='服务器|Server'
  const flow=(actors,...rows)=>({actors,rows})
  const tcp=[[0,2,'SYN'],[2,0,'SYN/ACK'],[0,2,'ACK'],[2,2,'ESTABLISHED']]
  if(name==='SYN Flood'){
@@ -194,7 +195,7 @@ function sequence(trace,t){
 // Each example describes one policy, not an appliance default.
 const policyExamples={
  'SYN Flood':[
-  ['probe','基本源认证|Source check','防护设备发出确认号不可接受的 SYN/ACK。若收到与探测匹配的 RST，短时放行后续 SYN。真正的握手由客户端与源站完成。|An unacceptable ACK in SYN/ACK can elicit a matching RST. A later SYN is admitted briefly. The client then handshakes with the origin.','RST 不要求服务器重传。图中后续 SYN 由客户端重试产生。回包只能提供可达性线索，不能证明请求无害。|RST does not request retransmission. The client retries. A matching response is only a reachability signal.'],
+  ['probe','基本源认证|Source check','清洗设备发出确认号不可接受的 SYN/ACK。若收到与探测匹配的 RST，短时放行后续 SYN。真正的握手由客户端与源站完成。|An unacceptable ACK in SYN/ACK can elicit a matching RST. A later SYN is admitted briefly. The client then handshakes with the origin.','RST 不要求服务器重传。图中后续 SYN 由客户端重试产生。回包只能提供可达性线索，不能证明请求无害。|RST does not request retransmission. The client retries. A matching response is only a reachability signal.'],
   ['retry','首包丢弃|First SYN drop','先丢弃首个 SYN，收到重传后再进行源认证。没有重传时不发送探测，正常连接可能增加等待时间。|Drop the first SYN. Probe only after a retry. This delays legitimate connections.','重传只是触发验证的条件，仍需校验响应。|A retry triggers verification and does not prove legitimacy.'],
   ['cookie','SYN Cookie 代理|SYN cookie proxy','前端代理在 SYN/ACK 中携带 Cookie，验证最终 ACK 后才单独向源站发起握手。|The proxy checks the cookie in the final ACK before starting a separate upstream handshake.','独立的代理示例，不等同于 RST 探测。|A separate proxy example, distinct from RST probing.']
  ],
@@ -212,7 +213,7 @@ const policyExamples={
  ]
 }
 function challenge(kind,ok){
- const client='客户端|Client',edge='防护设备|Anti-DDoS',server='源站|Origin'
+ const client='客户端|Client',edge=scrubberLabel,server='源站|Origin'
  const local=label=>[1,1,label]
  const wait=[local('等待超时|Timed out'),local('未放行|Not admitted')]
  if(kind==='probe'||kind==='retry'){
@@ -252,7 +253,7 @@ function defenseTrace(l,phase,enabled,kind){
  if(l.name==='TCP Connection Flood'&&ok)return flow(['客户端|Client','接入代理|Proxy','源站|Origin'],[0,1,'SYN'],[1,0,'SYN/ACK'],[0,1,'ACK'],[1,1,'并发连接数未超限|Below connection cap'],[1,2,'SYN'],[2,1,'SYN/ACK'],[1,2,'ACK'],[1,1,'双侧已建立|Both legs ready'])
  if(l.reflect&&ok){
   const dns=l.name==='DNS Reflection',q=dns?'DNS query':'NTP request',a=dns?'DNS reply':'NTP reply'
-  return flow(['受保护端|Protected host','防护设备|Anti-DDoS','服务端|Server'],[0,1,q],[1,1,'记录查询|Track request'],[1,2,q],[2,1,a],[1,1,dns?'匹配端点、ID、问题|Tuple, ID, question':'匹配对端与请求|Peer + request'],[1,0,a])
+  return flow(['受保护端|Protected host',scrubberLabel,'服务端|Server'],[0,1,q],[1,1,'记录查询|Track request'],[1,2,q],[2,1,a],[1,1,dns?'匹配端点、ID、问题|Tuple, ID, question':'匹配对端与请求|Peer + request'],[1,0,a])
  }
  if(l.name.startsWith('DHCP')&&ok)return flow(['新客户端|Client','接入交换机|Switch','DHCP 服务器|Server'],
   [0,1,'DHCPDISCOVER'],[1,1,'端口请求速率未超限|Port rate within limit'],[1,2,'DHCPDISCOVER'],[2,1,'DHCPOFFER'],[1,0,'DHCPOFFER'],[0,1,'DHCPREQUEST'],[1,2,'DHCPREQUEST'],[2,1,'DHCPACK'],[1,0,'DHCPACK'])
