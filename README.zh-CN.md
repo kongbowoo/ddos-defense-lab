@@ -25,25 +25,19 @@
 
 ## 关键功能界面截图
 
-截图由仓库中的 Playwright 工作流从构建后的实际应用自动采集，分别维护桌面端和移动端界面。
+截图由仓库中的 Playwright 工作流从实际构建页面自动采集。中文版 README 仅展示中文桌面界面。
 
 ### 攻防交互课堂
 
-| 桌面端 | 移动端 |
-|---|---|
-| ![攻防课堂桌面端](docs/screenshots/classroom-desktop.png) | ![攻防课堂移动端](docs/screenshots/classroom-mobile.png) |
+![攻防交互课堂（中文桌面版）](docs/screenshots/classroom-zh-desktop.png)
 
 ### 部署架构可视化
 
-| 桌面端 | 移动端 |
-|---|---|
-| ![部署架构桌面端](docs/screenshots/architecture-desktop.png) | ![部署架构移动端](docs/screenshots/architecture-mobile.png) |
+![部署架构（中文桌面版）](docs/screenshots/architecture-zh-desktop.png)
 
 ### 流量与资源报表
 
-| 桌面端 | 移动端 |
-|---|---|
-| ![流量报表桌面端](docs/screenshots/report-desktop.png) | ![流量报表移动端](docs/screenshots/report-mobile.png) |
+![流量报表（中文桌面版）](docs/screenshots/report-zh-desktop.png)
 
 ## 本地运行
 
