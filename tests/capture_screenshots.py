@@ -54,6 +54,7 @@ try:
                 page.locator("#lang").click()
             expected = "en" if language == "en" else "zh-CN"
             page.wait_for_function("(expected) => document.documentElement.lang === expected", arg=expected, timeout=10000)
+            page.evaluate("() => document.fonts.ready")
             page.wait_for_timeout(1400)
             page.screenshot(
                 path=str(OUT / f"{name}-{language}-desktop.png"),
