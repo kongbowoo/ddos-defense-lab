@@ -25,25 +25,19 @@ An interactive, bilingual DDoS learning lab for exploring **15 simulated attack 
 
 ## Interface screenshots
 
-Screenshots are captured from the built application by the repository's Playwright workflow. Desktop and mobile views are maintained separately.
+Screenshots are captured from the built application by the repository's Playwright workflow. Chinese and English desktop views are maintained separately.
 
 ### Interactive classroom
 
-| Desktop | Mobile |
-|---|---|
-| ![Classroom desktop](docs/screenshots/classroom-desktop.png) | ![Classroom mobile](docs/screenshots/classroom-mobile.png) |
+![Interactive classroom — English](docs/screenshots/classroom-en-desktop.png)
 
 ### Deployment architecture
 
-| Desktop | Mobile |
-|---|---|
-| ![Architecture desktop](docs/screenshots/architecture-desktop.png) | ![Architecture mobile](docs/screenshots/architecture-mobile.png) |
+![Deployment architecture — English](docs/screenshots/architecture-en-desktop.png)
 
 ### Traffic report
 
-| Desktop | Mobile |
-|---|---|
-| ![Traffic report desktop](docs/screenshots/report-desktop.png) | ![Traffic report mobile](docs/screenshots/report-mobile.png) |
+![Traffic report — English](docs/screenshots/report-en-desktop.png)
 
 ## Run locally
 
